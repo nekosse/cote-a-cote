@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><title>Ancien / nouveau calcul</title>
+<!-- Outil local de controle : ancien et nouveau calcul de la France (fichiers .pmtiles non versionnes). -->
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js"></script>
+<style>
+  body { margin: 0; display: grid; grid-template: auto 1fr / 1fr 1fr; height: 100vh; font: 14px system-ui, sans-serif; }
+  nav { grid-column: 1 / 3; padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .map { position: relative; border-left: 2px solid #fff; }
+  .tag { position: absolute; z-index: 1; top: 8px; left: 8px; background: #fff; padding: 4px 10px; border-radius: 6px; font-weight: 600; }
+  svg { display: block; width: 220px; height: 50px; }
+</style>
+<nav><b>Aller à</b>
+  <button data-at="0.7105,47.374,15">Promenade du Cher</button>
+  <button data-at="0.7437,47.369,15">Rue de Larçay</button>
+  <button data-at="5.77,45.87,11.5">Grand Colombier</button>
+  <button data-at="5.765,45.27,11">Col de Porte</button>
+  <button data-at="0.69,47.41,13">Tours</button>
+  <button data-at="5.25,44.17,11">Ventoux</button>
+  <label><input type="checkbox" id="unnamed" checked> voies sans nom</label>
+  <span>Cliquer sur une côte pour son profil (rond vert = pied, rouge = sommet)</span>
+</nav>
+<div class="map" id="old"><div class="tag">Ancien</div></div>
+<div class="map" id="new"><div class="tag">Nouveau</div></div>
+<script>
+const protocol = new pmtiles.Protocol();
+maplibregl.addProtocol("pmtiles", protocol.tile);
+const TILES = { old: "climbs_france_2026-11-09.pmtiles", new: "climbs_france_v2.pmtiles" };
+const maps = ["old", "new"].map((id) => {
+  const map = new maplibregl.Map({
+    container: id, center: [0.7105, 47.374], zoom: 15, hash: id === "new",
+    style: { version: 8, sources: {
+      osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap" },
+      climbs: { type: "vector", url: "pmtiles://" + location.origin + "/" + TILES[id] },
+    }, layers: [
+      { id: "osm", type: "raster", source: "osm", paint: { "raster-saturation": -0.8, "raster-opacity": 0.7 } },
+      { id: "climbs", type: "line", source: "climbs", "source-layer": "climbs", layout: { "line-cap": "round" },
+        paint: { "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.5, 15, 5], "line-opacity": 0.85 } },
+    ] },
+  });
+  map.on("mouseenter", "climbs", () => (map.getCanvas().style.cursor = "pointer"));
+  map.on("mouseleave", "climbs", () => (map.getCanvas().style.cursor = ""));
+  let marks = [];
+  map.on("click", (e) => {
+    const { x, y } = e.point, hit = map.queryRenderedFeatures([[x - 7, y - 7], [x + 7, y + 7]], { layers: ["climbs"] })[0];
+    if (!hit) return;
+    const p = hit.properties;
+    marks.forEach((m) => m.remove());
+    marks = [[p.bot, "green"], [p.top, "red"]].filter(([c]) => c).map(([c, color]) =>
+      new maplibregl.Marker({ color, scale: 0.6 }).setLngLat(c.split(",").map(Number)).addTo(map));
+    const z = p.profile.split(",").filter(Boolean).map(Number), lo = Math.min(...z), span = Math.max(...z) - lo || 1;
+    const box = document.createElement("div"), title = document.createElement("b");
+    title.textContent = p.name;
+    box.append(title, document.createElement("br"), `${p.avg_grade} % · ${p.length_m} m · +${p.elev_gain_m} m (${lo} → ${Math.max(...z)} m)`);
+    box.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 100 50" preserveAspectRatio="none"><polyline fill="none" stroke="#e63946" vector-effect="non-scaling-stroke" stroke-width="2" points="${
+      z.map((v, i) => `${(100 * i) / (z.length - 1)},${47 - (44 * (v - lo)) / span}`).join(" ")}"/></svg>`);
+    new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+  });
+  return map;
+});
+maps[0].jumpTo({ center: maps[1].getCenter(), zoom: maps[1].getZoom() }); // position lue dans l'URL
+let syncing = false;
+maps.forEach((map, i) => map.on("move", () => {
+  if (syncing) return;
+  syncing = true;
+  maps[1 - i].jumpTo({ center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() });
+  syncing = false;
+}));
+document.querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  const [lng, lat, zoom] = b.dataset.at.split(",").map(Number);
+  maps[1].jumpTo({ center: [lng, lat], zoom });
+}));
+document.getElementById("unnamed").onchange = (e) => maps.forEach((map) =>
+  map.setFilter("climbs", e.target.checked ? null : ["!", ["in", "sans nom", ["get", "name"]]]));
+</script>
+</html>

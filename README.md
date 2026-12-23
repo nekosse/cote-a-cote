@@ -71,6 +71,39 @@ totalité de ses nœuds — c'est le cas d'un export OSRM pré-traité avec
 altitude intégrée. Sans ce tag, il faut repasser par un MNT + `slope_map.py`
 directement (cf le CLI mentionné ci-dessus).
 
+### Nouveau calcul par tracé (`network.py`, `detect.py`, `build.py`)
+
+En cours de validation, il remplacera `build_from_pbf.py` + `add_endpoints.py`.
+Le site en ligne utilise encore l'ancien calcul. Différences :
+
+- **On suit la route, pas le nom.** À chaque carrefour, le tracé continue selon
+  l'angle, le type de voie, la référence (`ref`, ex. D 111) et le nom ; les
+  montées sont cherchées ensuite, dans les deux sens. Un rond-point est traversé.
+- **Chaque voie n'utilise que l'altitude de ses propres nœuds**, jamais celle de
+  la rue au-dessus ; le profil est lissé (30 m sur route, 15 m sur sentier).
+- **Longueur, D+, pente et profil viennent du même tracé**, du bas vers le haut.
+- Les voies privées ou interdites (sauf si vélo autorisé), allées privées et
+  allées de parking sont ignorées.
+
+```bash
+python3 pipeline/build.py _work_pbf/highways_france.pbf <dossier> --workers 3     # France
+python3 pipeline/build.py _work_pbf/highways_france.pbf <dossier> --zones 5,45    # une zone
+python3 -m unittest discover tests
+```
+
+Seul ce qui a changé est refait (cache dans `<dossier>/_cache`) : changer un seuil
+de `detect.py` ne relance que la détection, un nouvel export OSM ne relance que
+les zones dont le contenu diffère. Les zones débordent de 0,15° ; une côte est
+rattachée à la zone de son pied. Une côte qui sort de plus de ~11 km de sa zone
+peut encore être tronquée. La suite (fusion, tippecanoe, pmtiles) est inchangée.
+
+France entière : ~17 min avec `--workers 3` (8 cœurs / 16 Go), 806 778 côtes, ~7 Go
+de cache. Les sentiers et pistes sans nom ne sont gardés qu'à partir de 50 m de D+
+et n'apparaissent qu'au zoom 11 : la sélection de zone aux zooms 9-10 ne les compte pas.
+
+`frontend/compare.html` affiche ancien et nouveau côte à côte à partir de
+`climbs_france_2026-11-09.pmtiles` et `climbs_france_v2.pmtiles`, non versionnés.
+
 ### `frontend/`
 
 | Fichier | Rôle |
