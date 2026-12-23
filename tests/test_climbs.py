@@ -8,7 +8,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "pipeline"))
 from detect import find_climbs, to_features  # noqa: E402
-from network import load_network  # noqa: E402
+from network import _rideable, load_network, split_rideable  # noqa: E402
 
 
 def climbs(name):
@@ -53,13 +53,13 @@ class GrandColombier(unittest.TestCase):
 class ProfilsSynthetiques(unittest.TestCase):
     """Une route droite, un point tous les 50 m, decrite par ses (longueur, pente %)."""
 
-    def detect(self, *parts, structure=(), way=("tertiary", "Rue A")):
+    def detect(self, *parts, structure=(), way=("tertiary", "Rue A"), rideable=True):
         x, z = [0.0], [100.0]
         for length, grade in parts:
             for _ in range(int(length / 50)):
                 x.append(x[-1] + 50)
                 z.append(z[-1] + 50 * grade / 100)
-        ways = [(*way, "", "asphalt", False), ("tertiary", "Pont", "", "asphalt", True)]
+        ways = [(*way, "", "asphalt", False, rideable), ("tertiary", "Pont", "", "asphalt", True, True)]
         owner = np.array([1 if any(a <= v <= b for a, b in structure) else 0 for v in x])
         pts = np.column_stack([np.array(x) + 6e5, np.full(len(x), 6.7e6), z])
         return find_climbs({"ways": ways, "strokes": [(pts, owner)]})
@@ -89,6 +89,33 @@ class ProfilsSynthetiques(unittest.TestCase):
         found = self.detect(*big, way=("track", ""))
         self.assertEqual(len(found), 1)
         self.assertEqual(to_features(found)[0]["tippecanoe"], {"minzoom": 11})
+
+    def test_cyclable_ou_non(self):
+        path = ("path", "Sentier du Lac")
+        bike = lambda *a, **k: [c["bike"] for c in self.detect(*a, **k)]  # noqa: E731
+        self.assertEqual(bike((800, 8), way=path), [True])
+        self.assertEqual(bike((800, 8), way=path, rideable=False), [False])  # gardee, mais classee non cyclable
+        self.assertEqual(bike((800, 28), way=path), [False])
+        self.assertEqual(bike((800, 28)), [True])  # une rue tres raide reste cyclable
+
+    def test_balises_de_difficulte(self):
+        for tags, expected in [
+            ({"highway": "path"}, True), ({"highway": "path", "sac_scale": "alpine_hiking"}, False),
+            ({"highway": "path", "sac_scale": "mountain_hiking"}, False),
+            ({"highway": "path", "sac_scale": "mountain_hiking", "mtb:scale": "2-"}, True),
+            ({"highway": "path", "mtb:scale": "4"}, False), ({"highway": "steps"}, False),
+            ({"highway": "path", "trail_visibility": "bad"}, False),
+            ({"highway": "path", "sac_scale": "alpine_hiking", "bicycle": "designated"}, True),
+        ]:
+            self.assertEqual(_rideable(tags), expected, tags)
+
+    def test_route_prolongee_par_un_sentier(self):
+        pts = np.column_stack([np.arange(0, 2050, 50.0), np.zeros(41), np.zeros(41)])
+        rideable = np.array([True, False])
+        cut = lambda owner: [len(p) for p, _ in split_rideable(pts, np.array(owner), rideable)]  # noqa: E731
+        self.assertEqual(cut([0] * 21 + [1] * 20), [21, 21])  # coupe, le point de jonction est partage
+        self.assertEqual(cut([0] * 19 + [1] * 2 + [0] * 20), [41])  # 100 m de sentier ne coupent pas
+        self.assertEqual(cut([0] * 2 + [1] * 39), [41])
 
     def test_replat_court_ne_coupe_pas(self):
         self.assertEqual(len(self.detect((800, 6), (200, 0), (800, 6))), 1)

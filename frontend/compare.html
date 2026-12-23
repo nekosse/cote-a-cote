@@ -26,7 +26,7 @@
 <script>
 const protocol = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", protocol.tile);
-const TILES = { old: "climbs_france_2026-11-09.pmtiles", new: "climbs_france_v2.pmtiles" };
+const TILES = { old: "climbs_france_2026-11-09.pmtiles", new: "climbs_france_2026-12-23.pmtiles" };
 const maps = ["old", "new"].map((id) => {
   const map = new maplibregl.Map({
     container: id, center: [0.7105, 47.374], zoom: 15, hash: id === "new",

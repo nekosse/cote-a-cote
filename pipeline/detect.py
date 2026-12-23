@@ -27,6 +27,8 @@ PARAMS = {
     "trim_grade": 0.02,      # les approches plus plates que ca sont rognees
     "gain_noise": 2.0,       # m : une ondulation plus petite ne compte pas dans le D+
     "min_gain_trail": 50.0,  # m, sentiers et pistes sans nom : sinon ils noient les routes en montagne
+    "max_unrideable": 0.2,   # part du trace non cyclable au-dela de laquelle la cote ne l'est pas
+    "max_trail_grade": 20.0,  # %, moyenne au-dela de laquelle un sentier n'est plus cyclable
     "parallel_dist": 19.0,   # m
     "parallel_share": 0.6,
 }
@@ -122,15 +124,17 @@ def _stroke_profile(points, owner, structure, is_path, p):
 
 
 def _describe(points, owner, dist, a, b, ways):
-    """Nom, revetements et geometrie de la portion [a, b] (m) du trace."""
+    """Nom, type, revetements, part non cyclable et geometrie de la portion [a, b] (m)."""
     inside = np.flatnonzero((dist > a + 0.5) & (dist < b - 0.5))
     xy = [[np.interp(v, dist, points[:, k]) for k in (0, 1)] for v in (a, b)]
     xy = np.vstack([xy[0], points[inside, :2], xy[1]])
     edge = np.r_[a, dist[inside], b]
     own = np.r_[owner[inside], owner[min(np.searchsorted(dist, b), len(owner) - 1)]]
     names, kinds, surfaces = defaultdict(float), defaultdict(float), defaultdict(float)
+    unrideable = 0.0
     for w, length in zip(own, np.diff(edge)):
-        highway, name, ref, surface, _ = ways[w]
+        highway, name, ref, surface, _, rideable = ways[w]
+        unrideable += 0 if rideable else length
         kinds[highway] += length
         if name:
             names[name] += length
@@ -145,7 +149,7 @@ def _describe(points, owner, dist, a, b, ways):
         name = UNNAMED_LABELS.get(kind, "Route")
         name += "" if name.endswith("sans nom") else " sans nom"
     trail = not names and kind in PATHS
-    return name, kind, trail, _encode_surface(surfaces, b - a), xy
+    return name, kind, trail, _encode_surface(surfaces, b - a), unrideable / (b - a), xy
 
 
 def _drop_parallel(climbs, p):
@@ -196,13 +200,16 @@ def find_climbs(network, params=None):
                     if rise < p["min_gain"] or length < p["min_length"] or rise / length < p["min_grade"]:
                         continue
                     s, e = (dist[-1] - D[b], dist[-1] - D[a]) if reverse else (D[a], D[b])
-                    name, kind, trail, surface, xy = _describe(points, owner, dist, max(s, 0), min(e, dist[-1]), ways)
+                    name, kind, trail, surface, unrideable, xy = _describe(points, owner, dist, max(s, 0), min(e, dist[-1]), ways)
                     n = int(np.clip(length / 100, 20, 60))
                     m = np.linspace(D[a], D[b], n)
                     ele = np.interp(m, D, Z)
+                    grade = float(100 * rise / length)
+                    bike = unrideable <= p["max_unrideable"] and not (kind in PATHS and grade > p["max_trail_grade"])
                     found.append({
+                        "bike": bike,
                         "name": name, "kind": kind, "trail": trail, "surface": surface, "xy": xy[::-1] if reverse else xy,
-                        "length": length, "gain": _gain(Z[a:b + 1], p["gain_noise"]), "grade": float(100 * rise / length),
+                        "length": length, "gain": _gain(Z[a:b + 1], p["gain_noise"]), "grade": grade,
                         "ele": ele, "grades": 100 * np.abs(np.diff(ele)) / (m[1] - m[0]),
                     })
     return [c for c in _drop_parallel(found, p) if not c["trail"] or c["gain"] >= p["min_gain_trail"]]
@@ -224,6 +231,7 @@ def to_features(climbs, bounds=None):
             "properties": {
                 "idx": len(out), "name": c["name"], "avg_grade": round(c["grade"], 1),
                 "length_m": round(c["length"]), "elev_gain_m": round(c["gain"]), "surface": c["surface"],
+                "bike": int(c["bike"]),
                 "profile": ",".join(f"{v:.1f}" for v in c["ele"]),
                 "profile_grades": ",".join(str(slope_bin(g, DEFAULT_THRESHOLDS)) for g in c["grades"]),
                 "color": color_for_slope(round(c["grade"], 1), DEFAULT_THRESHOLDS),

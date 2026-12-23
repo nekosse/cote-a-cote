@@ -12,7 +12,7 @@ pente continus en "côtes", et calcule pour chacune sa longueur, son
 dénivelé positif, sa pente moyenne et un profil altimétrique coloré par
 pente locale.
 
-Site en ligne : **https://cote-a-cote-app.web.app** — 509 944 côtes,
+Site en ligne : **https://cote-a-cote-app.web.app** — 810 038 côtes,
 France métropolitaine + Corse.
 
 ## Architecture
@@ -73,8 +73,8 @@ directement (cf le CLI mentionné ci-dessus).
 
 ### Nouveau calcul par tracé (`network.py`, `detect.py`, `build.py`)
 
-En cours de validation, il remplacera `build_from_pbf.py` + `add_endpoints.py`.
-Le site en ligne utilise encore l'ancien calcul. Différences :
+C'est le calcul utilisé par le site en ligne depuis décembre 2026. Il remplace
+`build_from_pbf.py` + `add_endpoints.py`, gardés pour comparaison. Différences :
 
 - **On suit la route, pas le nom.** À chaque carrefour, le tracé continue selon
   l'angle, le type de voie, la référence (`ref`, ex. D 111) et le nom ; les
@@ -97,12 +97,21 @@ les zones dont le contenu diffère. Les zones débordent de 0,15° ; une côte e
 rattachée à la zone de son pied. Une côte qui sort de plus de ~11 km de sa zone
 peut encore être tronquée. La suite (fusion, tippecanoe, pmtiles) est inchangée.
 
-France entière : ~17 min avec `--workers 3` (8 cœurs / 16 Go), 806 778 côtes, ~7 Go
+France entière : ~17 min avec `--workers 3` (8 cœurs / 16 Go), 810 038 côtes, ~7 Go
 de cache. Les sentiers et pistes sans nom ne sont gardés qu'à partir de 50 m de D+
 et n'apparaissent qu'au zoom 11 : la sélection de zone aux zooms 9-10 ne les compte pas.
 
 `frontend/compare.html` affiche ancien et nouveau côte à côte à partir de
-`climbs_france_2026-11-09.pmtiles` et `climbs_france_v2.pmtiles`, non versionnés.
+`climbs_france_2026-11-09.pmtiles` et `climbs_france_2026-12-23.pmtiles`, non versionnés.
+
+**Cyclable ou non** : chaque côte porte `bike` (1/0). Elle est non cyclable si plus de
+20 % de sa longueur l'est d'après OSM (`sac_scale` au-delà de `hiking`, `mtb:scale` ≥ 3,
+sentier peu visible, escaliers ; `bicycle=yes` l'emporte), ou si c'est un sentier à plus
+de 20 % de moyenne. Ces côtes restent affichées par défaut (course à pied, trail) ; la
+pastille « Cyclables uniquement » les retire, et l'itinéraire Geovelo les ignore.
+
+**Liens partagés** : après un recalcul, le lien retrouve la côte par nom et longueur,
+sinon par nom au même endroit (40 m), sinon toute côte passant à moins de 25 m du point.
 
 ### `frontend/`
 
@@ -119,7 +128,8 @@ Les fichiers volumineux générés dans ce dossier (`climbs_*.geojson`,
 masque une partie des côtes pour respecter les limites de taille des
 tuiles vectorielles (~500 Ko / tuile) — c'est normal et volontaire, mais
 c'est aussi pourquoi la sélection de zone n'est activée qu'à partir du
-zoom département (zoom ≥ 9), pour ne jamais donner un classement faussé.
+zoom 10, où plus aucune côte n'est masquée (vérifiable dans `strategies`,
+`pmtiles show --metadata`), pour ne jamais donner un classement faussé.
 
 ### `firebase_deploy/`
 
@@ -137,15 +147,15 @@ python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 
 osmium tags-filter -o highways.pbf <source_osrm_pretraite.pbf> w/highway --overwrite
-python3 pipeline/build_from_pbf.py highways.pbf frontend/by_tile
-python3 pipeline/merge_departments.py frontend/by_tile/climbs_*.geojson frontend/climbs_france.geojson
+python3 pipeline/build.py highways.pbf frontend/by_tile_v2 --workers 3
+python3 pipeline/merge_departments.py frontend/by_tile_v2/climbs_*.geojson frontend/climbs_france.geojson
 
 cd frontend
 tippecanoe -o climbs_france.mbtiles -zg --extend-zooms-if-still-dropping --drop-densest-as-needed -l climbs -f climbs_france.geojson --force
 pmtiles convert climbs_france.mbtiles climbs_france.pmtiles --force
 
 cp interactive_departement.html ../firebase_deploy/public/index.html
-# nom versionne (ex: climbs_france_AAAA-MM-JJ.pmtiles) a reporter dans le html : le fichier est mis en
+# nom versionne (ex: climbs_france_AAAA-MM-JJ.pmtiles) a reporter dans le html (TILES_URL) : le fichier est mis en
 # cache 1h par les navigateurs, remplacer un fichier de meme nom casse la lecture PMTiles
 cp climbs_france.pmtiles ../firebase_deploy/public/climbs_france_AAAA-MM-JJ.pmtiles
 cd ../firebase_deploy && firebase deploy --only hosting:app
@@ -153,4 +163,4 @@ cd ../firebase_deploy && firebase deploy --only hosting:app
 
 Nécessite en plus `osmium` (CLI, `brew install osmium-tool`), `tippecanoe`
 et `pmtiles` (CLI) sur le PATH. Sur la France entière (~14M tronçons), le
-calcul prend de l'ordre de 3 heures sur une machine à 8 cœurs / 16 Go (dont ~8 min pour écrire les tuiles). Pour interrompre un run, tuer aussi les processus `multiprocessing.spawn` (`pkill -f multiprocessing.spawn`), sinon ils restent en vie en orphelins avec leur mémoire.
+calcul prend ~17 min (3 h avec l'ancien) sur une machine à 8 cœurs / 16 Go. Pour interrompre un run, tuer aussi les processus `multiprocessing.spawn` (`pkill -f multiprocessing.spawn`), sinon ils restent en vie en orphelins avec leur mémoire.

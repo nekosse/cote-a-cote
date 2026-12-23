@@ -120,6 +120,7 @@
   }
   .chip:hover { background: #fff; }
   .chip .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.9); }
+  .chip-sep { flex: none; width: 1px; align-self: stretch; margin: 4px 2px; background: #9ca3af; }
   .chip.on { background: #2563eb; border-color: #2563eb; color: #fff; }
   .chip.on:hover { background: #1d4ed8; }
 
@@ -292,7 +293,7 @@
 <div id="tools">
   <button id="select-btn">&#9635; Selectionner une zone</button>
 </div>
-<div id="chips" role="group" aria-label="Filtrer par revêtement"></div>
+<div id="chips" role="group" aria-label="Filtrer les côtes"></div>
 <div id="mapctl">
   <button id="locate-btn" aria-label="Afficher ma position" title="Ma position">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
@@ -349,6 +350,9 @@
 <script>
   const pmProtocol = new pmtiles.Protocol();
   maplibregl.addProtocol("pmtiles", pmProtocol.tile);
+  const TILES_URL = "climbs_france_2026-12-23.pmtiles";
+  const climbTiles = new pmtiles.PMTiles(TILES_URL);
+  pmProtocol.add(climbTiles);
 
   // Fond de plan : OpenFreeMap (gratuit, sans cle). Les tuiles raster CARTO
   // gratuites affichent desormais un filigrane "API key required".
@@ -385,7 +389,7 @@
 
     map.addSource("climbs", {
       type: "vector",
-      url: "pmtiles://climbs_france_2026-11-09.pmtiles",
+      url: "pmtiles://" + TILES_URL,
       promoteId: "idx",
     });
     const lineLayout = { "line-cap": "round", "line-join": "round" };
@@ -558,11 +562,16 @@
   let currentClimb = null;
   let hoveredId = null;
   let selectedId = null;
-  const N_CLIMBS = 509944; // France + Corse, calcule depuis le PBF OSRM pretraite (elevations precalculees)
 
   map.on("load", () => {
     openClimbFromHash();
-    statusEl.textContent = N_CLIMBS.toLocaleString("fr-FR") + " cotes (France + Corse) - survolez, cliquez, ou selectionnez une zone";
+    const hint = "survolez, cliquez, ou selectionnez une zone";
+    statusEl.textContent = hint;
+    // nombre de cotes lu dans les tuiles elles-memes : toujours celui des donnees affichees
+    climbTiles.getMetadata().then((m) => {
+      const n = m.tilestats.layers.find((l) => l.layer === "climbs").count;
+      statusEl.textContent = n.toLocaleString("fr-FR") + " cotes (France + Corse) - " + hint;
+    }).catch(() => { /* sans compteur */ });
   });
 
   window.addEventListener("hashchange", () => { if (parseClimbHash()) openClimbFromHash(); });
@@ -689,10 +698,12 @@
   // version des donnees a l'autre (lat/lon sert a aller sur place, le reste a
   // reconnaitre LA cote parmi celles du coin).
   // Etat de la vue joint au lien, pour que le destinataire voie la meme chose :
-  // &bm=sat|plan (fond de plan) et &f=asphalt,dirt (pastilles de revetement actives).
+  // &bm=sat|plan (fond de plan), &f=asphalt,dirt (pastilles de revetement actives) et
+  // &p=bike (cyclables uniquement).
   function stateParams() {
     let q = "&bm=" + (basemapBtn.classList.contains("thumb-plan") ? "sat" : "plan");
     if (activeSurfaces.size) q += "&f=" + [...activeSurfaces].join(",");
+    if (bikeOnly) q += "&p=bike";
     return q;
   }
 
@@ -718,6 +729,7 @@
       lat: +m[1], lng: +m[2], len: +m[3], gain: +m[4], name,
       bm: params.bm === "sat" ? "sat" : params.bm === "plan" ? "plan" : null,
       filters: (params.f || "").split(",").filter((k) => validKeys.has(k)),
+      bikeOnly: params.p === "bike",
     };
   }
 
@@ -726,19 +738,21 @@
     document.title = f ? f.properties.name + " - " + SITE_TITLE : SITE_TITLE;
   }
 
-  // Retrouve la cote ciblee parmi celles actuellement rendues : meme nom, longueur
-  // proche (les donnees peuvent avoir ete recalculees), la plus proche du point.
+  // Retrouve la cote ciblee parmi celles chargees autour du point (filtres ignores).
+  // Les donnees peuvent avoir ete recalculees depuis l'envoi du lien, donc par ordre :
+  // meme nom et longueur proche ; meme nom au meme endroit ; toute cote passant la.
   function findClimb(t) {
     const here = map.project([t.lng, t.lat]);
+    const mPerPx = 78271.5 * Math.cos((t.lat * Math.PI) / 180) / 2 ** map.getZoom();
     const tol = Math.max(40, t.len * 0.1);
     let best = null, bestScore = Infinity;
-    for (const f of map.queryRenderedFeatures({ layers: ["climbs-line"] })) {
-      const p = f.properties;
-      if (p.name !== t.name) continue;
-      const score = distToLinePx(here, f.geometry) + (Math.abs(p.length_m - t.len) > tol ? 1e6 : 0);
-      if (score < bestScore) { best = f; bestScore = score; }
+    for (const f of map.querySourceFeatures("climbs", { sourceLayer: "climbs" })) {
+      const p = f.properties, d = distToLinePx(here, f.geometry) * mPerPx;
+      const sameName = p.name === t.name, sameLength = Math.abs(p.length_m - t.len) <= tol;
+      const rank = sameName && sameLength ? 0 : sameName && d <= 40 ? 1 : d <= 25 ? 2 : 3;
+      if (rank < 3 && rank * 1e6 + d < bestScore) { best = f; bestScore = rank * 1e6 + d; }
     }
-    return bestScore < 1e6 ? best : null;
+    return best && { climb: best, recomputed: bestScore >= 1e6 };
   }
 
   let openingFromHash = false;
@@ -751,7 +765,8 @@
     if (t.bm) setSatellite(t.bm === "sat", { persist: false });
     const wanted = new Set(t.filters);
     const same = wanted.size === activeSurfaces.size && [...wanted].every((k) => activeSurfaces.has(k));
-    if (!same) {
+    if (!same || bikeOnly !== t.bikeOnly) {
+      bikeOnly = t.bikeOnly;
       activeSurfaces.clear();
       wanted.forEach((k) => activeSurfaces.add(k));
       applySurfaceFilter();
@@ -760,11 +775,22 @@
     for (let i = 0; i < 8; i++) {
       await new Promise((r) => setTimeout(r, 500));
       if (!map.areTilesLoaded()) await new Promise((r) => map.once("idle", r));
-      const f = findClimb(t);
-      if (f) { selectClimb(f); openingFromHash = false; return; }
+      const found = findClimb(t);
+      if (!found) continue;
+      // recalculee, la cote peut ne plus passer le filtre du lien (revetement...) : on l'enleve
+      const idx = found.climb.properties.idx;
+      if ((activeSurfaces.size || bikeOnly) && !map.queryRenderedFeatures({ layers: ["climbs-line"] }).some((f) => f.properties.idx === idx)) {
+        activeSurfaces.clear();
+        bikeOnly = false;
+        applySurfaceFilter();
+      }
+      selectClimb(found.climb);
+      if (found.recomputed) showToast("Côte recalculée depuis l'envoi du lien : tracé et chiffres mis à jour");
+      openingFromHash = false;
+      return;
     }
     openingFromHash = false;
-    showToast("Côte introuvable : lien d'une ancienne version des données ?", "error");
+    showToast("Cette côte n'existe plus : les données ont été recalculées", "error");
   }
 
   // Copie dans le presse-papiers (API moderne, repli execCommand pour les contextes
@@ -822,6 +848,7 @@
       '<div class="stat"><b>+' + p.elev_gain_m + '</b><span>deniv.</span></div>' +
       "</div>" +
       surfaceHtml(p.surface) +
+      (p.bike === 0 ? '<div class="surface">🥾 Non cyclable : sentier de randonnée ou trop raide</div>' : "") +
       profileSvg(p.profile, p.profile_grades, p.color);
     detailEl.classList.add("show");
     currentClimb = f;
@@ -901,8 +928,14 @@
   ];
   const chipsEl = document.getElementById("chips");
   const activeSurfaces = new Set();
+  // Par defaut tout est affiche (velo, course, trail) ; bikeOnly retire les sentiers non
+  // cyclables. Propriete `bike` calculee par le pipeline ; absente = cyclable.
+  let bikeOnly = false;
+  const isBike = ["!=", ["get", "bike"], 0];
 
   chipsEl.innerHTML =
+    '<button class="chip" data-bike>🚲 Cyclables uniquement</button>' +
+    '<span class="chip-sep"></span>' +
     '<button class="chip on" data-key="">Tout</button>' +
     SURFACE_CATS.map((c) =>
       '<button class="chip" data-key="' + c.key + '"><span class="dot" style="background:' + c.color + '"></span>' + c.label + "</button>").join("");
@@ -910,7 +943,9 @@
   function applySurfaceFilter() {
     chipsEl.querySelectorAll(".chip").forEach((el) => {
       const k = el.dataset.key;
-      el.classList.toggle("on", k === "" ? activeSurfaces.size === 0 : activeSurfaces.has(k));
+      const on = "bike" in el.dataset ? bikeOnly : k === "" ? activeSurfaces.size === 0 : activeSurfaces.has(k);
+      el.classList.toggle("on", on);
+      el.setAttribute("aria-pressed", on);
     });
     if (!map.getLayer("climbs-line")) return;
 
@@ -929,7 +964,8 @@
       expr.push(activeSurfaces.has("other"));
       filter = expr;
     }
-    map.setFilter("climbs-line", filter);
+    const all = [filter, bikeOnly && isBike].filter(Boolean);
+    map.setFilter("climbs-line", all.length ? ["all", ...all] : null);
     // la selection / la liste de zone en cours ne correspondent plus a ce qui est affiche
     clearSelection();
     document.getElementById("panel-close").click();
@@ -939,7 +975,8 @@
     const chip = e.target.closest(".chip");
     if (!chip) return;
     const k = chip.dataset.key;
-    if (k === "") activeSurfaces.clear();
+    if ("bike" in chip.dataset) bikeOnly = !bikeOnly;
+    else if (k === "") activeSurfaces.clear();
     else if (activeSurfaces.has(k)) activeSurfaces.delete(k);
     else activeSurfaces.add(k);
     if (activeSurfaces.size === SURFACE_CATS.length) activeSurfaces.clear(); // tout coche = pas de filtre
@@ -950,9 +987,10 @@
   // A bas zoom (France entiere), tippecanoe masque une grande partie des cotes
   // pour respecter les limites de taille des tuiles (cf --drop-densest-as-needed) :
   // une selection a ce niveau donnerait un classement faux/incomplet. On
-  // n'active donc la selection qu'a partir du niveau departement, et on plafonne
+  // n'active donc la selection qu'au zoom ou plus aucune cote n'est masquee (10 : cf
+  // "strategies" dans pmtiles show --metadata), et on plafonne
   // la taille de la zone dessinee au meme ordre de grandeur.
-  const MIN_SELECT_ZOOM = 9;
+  const MIN_SELECT_ZOOM = 10;
   const MAX_SELECT_KM = 130; // ~ plus grand departement francais (Gironde)
 
   const selectBtn = document.getElementById("select-btn");
@@ -981,7 +1019,7 @@
   function updateSelectBtnState() {
     const allowed = selectionAllowed();
     selectBtn.classList.toggle("disabled", !allowed);
-    selectBtn.title = allowed ? "" : "Zoomez au niveau departement pour selectionner une zone";
+    selectBtn.title = allowed ? "" : "Zoomez un peu plus pour selectionner une zone";
   }
 
   const narrow = () => window.matchMedia("(max-width: 640px)").matches;
@@ -1012,7 +1050,7 @@
 
   selectBtn.addEventListener("click", () => {
     if (!selecting && !selectionAllowed()) {
-      flashSelectMsg("Zoomez au niveau departement pour selectionner une zone (le filtrage a bas zoom ne montre pas toutes les cotes).");
+      flashSelectMsg("Zoomez un peu plus pour selectionner une zone (le filtrage a bas zoom ne montre pas toutes les cotes).");
       return;
     }
     selecting = !selecting;
@@ -1130,7 +1168,7 @@
       : 0.85);
 
     zoneFeats = feats;
-    document.getElementById("panel-actions").hidden = !feats.some((f) => f.properties.bot && f.properties.top);
+    document.getElementById("panel-actions").hidden = !climbsWithEnds().length;
     panelEl.style.display = "flex";
     panelEl.classList.remove("collapsed");
     updateSheetOffset();
@@ -1207,6 +1245,7 @@
 
   function climbsWithEnds() {
     return zoneFeats
+      .filter((f) => f.properties.bike !== 0) // Geovelo n'y ferait pas passer un velo
       .map((f) => ({ f, bot: parsePoint(f.properties.bot), top: parsePoint(f.properties.top) }))
       .filter((k) => k.bot && k.top);
   }

@@ -21,6 +21,7 @@ SKIPPED_SERVICES = {"driveway", "parking_aisle", "drive-through"}
 BEARING_DIST = 15.0  # distance sur laquelle on mesure la direction d'une voie au carrefour
 MAX_TURN = 120.0
 MIN_SCORE = -0.5
+MIN_RIDEABLE_RUN = 200.0  # m
 
 
 def _keep(t):
@@ -30,6 +31,22 @@ def _keep(t):
     if bicycle in ("yes", "designated", "permissive"):
         return True
     return t.get("service") not in SKIPPED_SERVICES and t.get("access") not in ("private", "no")
+
+
+def _rideable(t):
+    """Voie praticable a velo (VTT compris), d'apres les balises de difficulte OSM.
+    Les autres restent dans les donnees : elles servent a pied (course, trail)."""
+    highway, bicycle = t.get("highway"), t.get("bicycle")
+    if highway == "steps" or bicycle == "dismount":
+        return False
+    if bicycle in ("yes", "designated", "permissive"):
+        return True
+    mtb = t.get("mtb:scale", "")[:1]
+    if mtb.isdigit():
+        return int(mtb) <= 2
+    if t.get("sac_scale", "hiking") not in ("hiking", "strolling"):
+        return False
+    return t.get("trail_visibility") not in ("bad", "horrible", "no")
 
 
 def _structure(t):
@@ -48,7 +65,7 @@ def read_ways(pbf):
         ways.append({
             "id": w.id, "highway": highway, "name": t.get("name", ""), "ref": t.get("ref", ""),
             "surface": (t.get("surface") or "").strip() or infer_surface(highway, t.get("tracktype", "")),
-            "structure": _structure(t), "ring": t.get("junction") in ("roundabout", "circular"),
+            "structure": _structure(t), "rideable": _rideable(t), "ring": t.get("junction") in ("roundabout", "circular"),
         })
         refs.append(np.fromiter((n.ref for n in w.nodes), np.int64))
     if not ways:
@@ -184,10 +201,29 @@ def build_strokes(ways, x, y):
     return strokes
 
 
+def split_rideable(points, owner, rideable):
+    """Coupe un trace la ou il cesse durablement d'etre cyclable (route prolongee par un
+    sentier de randonnee) : la partie roulante reste ainsi une cote a part entiere. Un
+    passage plus court que MIN_RIDEABLE_RUN ne coupe pas."""
+    step = np.hypot(*np.diff(points[:, :2], axis=0).T)
+    ok = rideable[owner[1:]]  # par segment : la voie de son point d'arrivee
+    edges = np.flatnonzero(np.diff(ok)) + 1
+    runs = [[a, b, bool(ok[a])] for a, b in zip(np.r_[0, edges], np.r_[edges, len(ok)])]
+    while len(runs) > 1:
+        lengths = [step[a:b].sum() for a, b, _ in runs]
+        k = int(np.argmin(lengths))
+        if lengths[k] >= MIN_RIDEABLE_RUN:
+            break
+        lo, hi = max(k - 1, 0), min(k + 1, len(runs) - 1)  # absorbe par ses voisins
+        runs[lo:hi + 1] = [[runs[lo][0], runs[hi][1], not runs[k][2]]]
+    return [(points[a:b + 1], owner[a:b + 1]) for a, b, _ in runs]
+
+
 def load_network(pbf):
     """Reseau pret pour detect.py : par trace, coordonnees, altitude et voie de chaque point."""
     ways, x, y, z = read_ways(pbf)
     strokes = []
+    rideable = np.array([w["rideable"] for w in ways], bool)
     for path in build_strokes(ways, x, y):
         nodes, owner = [], []
         for wi, ns in path:
@@ -196,6 +232,7 @@ def load_network(pbf):
             owner += [wi] * len(ns)
         if len(nodes) < 2 or np.ptp(z[nodes]) < 5:
             continue  # plat de bout en bout : aucune cote possible, inutile de le stocker
-        strokes.append((np.column_stack([x[nodes], y[nodes], z[nodes]]), np.array(owner, np.int32)))
-    keep = ("highway", "name", "ref", "surface", "structure")
+        points = np.column_stack([x[nodes], y[nodes], z[nodes]])
+        strokes += split_rideable(points, np.array(owner, np.int32), rideable)
+    keep = ("highway", "name", "ref", "surface", "structure", "rideable")
     return {"ways": [tuple(w[k] for k in keep) for w in ways], "strokes": strokes}
