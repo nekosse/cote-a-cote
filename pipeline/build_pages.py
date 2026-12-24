@@ -390,7 +390,7 @@ def build_privacy(site):
 <li><b>Durée :</b> les cookies expirent au bout de 13 mois au plus, et ton choix t'est redemandé après 6 mois.</li></ul>
 <p>Tu peux changer d'avis à tout moment : <a href="#" data-mesure>modifier mon choix</a>.</p>
 <p>Tu peux demander l'accès à tes données ou leur effacement, et saisir la <a href="https://www.cnil.fr">CNIL</a> en cas de problème.</p>""" if ga else """<h2>Mesure d'audience</h2><p>Le site ne mesure pas son audience et ne pose aucun cookie.</p>"""
-    body = f"""<p class="lead">Le site n'a ni compte ni publicité. Ta position et ton domicile restent dans ton navigateur, sauf quand tu demandes un itinéraire.</p>
+    body = f"""<p class="lead">Le site n'a ni compte ni publicité. Ta position et ton domicile restent dans ton navigateur, sauf quand tu demandes un itinéraire ou une boucle.</p>
 {audience}
 <h2>Services utilisés</h2>
 <p>Pour fonctionner, la page appelle ces services, qui voient ton adresse IP comme tout site web :</p>
@@ -398,7 +398,7 @@ def build_privacy(site):
 <li><b>unpkg</b> fournit les polices et la bibliothèque de carte.</li>
 <li><b>OpenFreeMap, Amazon Web Services et l'IGN</b> fournissent le fond de carte, le relief et les photos aériennes.</li>
 <li><b>IGN</b> reçoit le texte que tu tapes dans la recherche de lieu.</li>
-<li><b>BRouter</b> reçoit ton point de départ et les côtes choisies quand tu calcules un itinéraire.</li></ul>
+<li><b>BRouter</b> reçoit ton point de départ et les côtes choisies quand tu calcules un itinéraire ou une boucle.</li></ul>
 <h2>D'où viennent les données</h2>
 <p>Les routes, sentiers et escaliers viennent d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, avec l'altitude de chaque point. Une côte est retenue à partir de 15 m de dénivelé. Longueur, dénivelé et pente sont calculés sur le tracé affiché, dans le sens de la montée. Les noms de communes viennent de l'API Découpage administratif de l'État.</p>
 <h2>Éditeur</h2>

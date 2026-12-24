@@ -58,7 +58,23 @@
 
   /* --- panneau --- */
   #home { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  #home > header { flex: none; padding: 24px 24px 18px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid var(--line); }
+  #top { flex: none; padding: 24px 24px 0; display: flex; flex-direction: column; gap: 14px; }
+  body[data-view=draw] #top, body[data-view=trip] #top { display: none; }
+  body:not([data-view=home]) #top { flex-direction: row; gap: 10px; }
+  #top #search { flex: 1; }
+  body[data-view=home] #top #search { flex: none; }
+  #a-back { width: 50px; padding: 0; }
+  body:not([data-view=home]) #top h1, body[data-view=home] #a-back { display: none; }
+  #area { flex: none; padding: 14px 24px 12px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-bottom: 1px solid var(--line); }
+  #area > * { max-width: 100%; }
+  #a-tools { align-self: stretch; display: flex; padding: 3px; border-radius: 14px; background: var(--soft); }
+  #a-tools .chip { flex: 1; text-align: center; background: transparent; }
+  #a-tools .chip[aria-pressed=true] { background: var(--green); }
+  #a-km { align-self: stretch; }
+  #a-km label { display: flex; justify-content: space-between; }
+  #a-km b { font-weight: 600; }
+  body[data-view=find] .home-acts, body:not([data-view=draw]) #z-close { display: none; }
+  #home > header { flex: none; padding: 14px 24px 18px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid var(--line); }
   h1 { font-size: 40px; color: var(--green); }
   #search { position: relative; }
   #search label { height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--soft); border-radius: 12px; }
@@ -102,14 +118,26 @@
   .empty { padding: 8px 12px; }
 
   #zone { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  #zone > header { flex: none; padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; border-bottom: 1px solid var(--line); }
+  #zone > header { flex: none; padding: 14px 24px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; border-bottom: 1px solid var(--line); }
   #zone > header .row { align-self: stretch; }
   #zone h2 { font-size: 36px; }
   #zone > footer { flex: none; padding: 14px 24px 22px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
   #z-total { font-weight: 600; font-size: 18px; }
   #trip { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   #trip[hidden] { display: none; }
-  #trip > header { flex: none; padding: 20px 24px 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-bottom: 1px solid var(--line); }
+  #loop { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #loop > header { flex: none; padding: 14px 24px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-bottom: 1px solid var(--line); }
+  #loop .form { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px; }
+  #loop .form > * { margin-bottom: 6px; }
+  #loop .form .row, #loop .form input { margin-bottom: 14px; }
+  #loop label { display: flex; justify-content: space-between; }
+  #loop b { font-weight: 600; }
+  #loop .note { font-size: 14px; margin: 0; }
+  #loop > footer { flex: none; padding: 14px 24px 22px; border-top: 1px solid var(--line); }
+  #l-go { width: 100%; }
+  #t-more { align-self: stretch; display: flex; gap: 8px; }
+  #t-again { flex: none; }
+    #trip > header { flex: none; padding: 20px 24px 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-bottom: 1px solid var(--line); }
   #trip h2 { font-size: 36px; }
   #t-prof { width: 100%; height: 84px; display: block; }
   #t-note { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--soft); }
@@ -135,7 +163,6 @@
   #surf.none { display: none; }
   .fab { position: absolute; z-index: 3; box-shadow: var(--shadow); }
   #zone-btn { right: 20px; bottom: 40px; height: 54px; }
-  #redraw { right: 20px; bottom: 40px; height: 54px; background: #fff; }
   #mapctl { position: absolute; z-index: 3; left: 20px; bottom: 24px; display: flex; flex-direction: column; gap: 10px; }
   .sq { width: 52px; height: 52px; border-radius: 14px; background: #fff; display: grid; place-items: center; box-shadow: var(--shadow); color: var(--blue); }
   #locate-btn.on { background: var(--blue); color: #fff; }
@@ -209,14 +236,18 @@
     body.min #side .fold { display: none !important; }
 
     #home > header { order: 3; padding: 12px 20px 18px; border: 0; gap: 12px; }
-    #home h1 { display: none; }
+    #top { display: contents; }
+    #top h1, #a-back { display: none; }
+    #area { padding: 26px 20px 10px; }
+    body.min #area { border: 0; }
+    body:not([data-view=home]) #search { left: 76px; right: 16px; }
+    body:not([data-view=home]) #hits { left: -60px; right: 0; }
     .list-head { padding: 26px 20px 10px; }
-    body[data-view=home] .list-head h2, body[data-view=find] .list-head h2 { font: 700 30px/1.05 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+    body[data-view=home] .list-head h2 { font: 700 30px/1.05 'Barlow Condensed', 'Arial Narrow', sans-serif; }
     #search { position: fixed; left: 16px; right: 76px; top: calc(16px + env(safe-area-inset-top, 0px)); }
     #search label { height: 52px; background: #fff; border-radius: 14px; box-shadow: var(--shadow); }
     #hits { right: -60px; top: 58px; }
     .home-acts { display: flex; gap: 10px; }
-    .home-acts #find-btn { flex: 1; }
     /* accueil : cartes a faire defiler */
     body[data-view=home] #items { flex: none; display: flex; gap: 10px; overflow: auto hidden; padding: 0 20px; scrollbar-width: none; }
     body[data-view=home] #items::-webkit-scrollbar { display: none; }
@@ -226,23 +257,29 @@
     body[data-view=home] .item .km { display: none; }
     body[data-view=home] .item .mini { width: 100%; height: 70px; margin-top: auto; }
     /* recherche sur mesure : reglages au-dessus des resultats */
-    body[data-view=find] #search, body[data-view=find] .home-acts { display: none; }
-    body[data-view=find] #home > header { order: 0; padding: 26px 20px 8px; }
+    body[data-view=find] #home > header { order: 0; padding: 12px 20px 8px; }
     body[data-view=find] .list-head { padding: 8px 20px 4px; border-top: 1px solid var(--line); }
     body[data-view=find] .list-head h2 { font: 600 16px/1.35 Barlow, sans-serif; }
-    body[data-view=find] #side { max-height: 72dvh; height: 72dvh; }
-    body[data-view=zone] #side, body[data-view=trip] #side { height: 60dvh; }
+    body[data-view=find] #side, body[data-view=zone] #side { max-height: 72dvh; height: 72dvh; }
+    body[data-view=trip] #side { height: 60dvh; }
+    body[data-view=loop] #side { max-height: 72dvh; }
     body[data-view=find].min #side, body[data-view=zone].min #side, body[data-view=trip].min #side { height: auto; }
-    body[data-view=find] #find-title { display: block; }
-    body[data-view=zone] #search, body[data-view=trip] #search { display: none; }
+    #zone > header { border-top: 0; }
     #items { padding: 0 8px 16px; }
 
-    #zone > header { padding: 26px 20px 12px; gap: 10px; }
+    #zone > header { padding: 12px 20px 10px; gap: 8px; }
     #zone h2, #trip h2 { font-size: 30px; }
     #trip > header { padding: 26px 20px 12px; }
+    #loop > header { padding: 12px 20px 10px; }
+    #loop .form { padding: 14px 20px; }
+    #loop > footer { padding: 12px 20px 18px; }
+    .home-acts { display: grid; grid-template-columns: 1fr 1fr; }
+    .home-acts .btn { padding: 0 8px; gap: 6px; }
     #trip > footer { padding: 12px 20px 18px; }
-    #zone > footer { padding: 12px 20px 18px; }
-    #z-close, #t-back { display: none; }
+    #zone > footer { padding: 12px 20px 18px; position: sticky; bottom: 0; background: #fff; }
+    body[data-view=find] #home, body[data-view=zone] #zone { overflow-y: auto; }
+    body[data-view=find] #items, body[data-view=zone] #z-list { flex: none; overflow: visible; }
+    #z-close, #t-back, #l-back { display: none; }
 
     #filters { left: 16px; right: 16px; top: calc(78px + env(safe-area-inset-top, 0px)); flex-wrap: nowrap; gap: 8px; }
     #tabs { flex: 1; }
@@ -261,14 +298,12 @@
     #surf-close { display: inline-flex; flex: 1; }
 
     #zone-btn { display: none; }
-    #redraw { top: calc(16px + env(safe-area-inset-top, 0px)); right: 16px; bottom: auto; height: 52px; }
     #mapctl { left: 16px; bottom: calc(var(--sheet) + 14px); }
     #basemap-btn { width: 54px; height: 54px; }
     body[data-view=draw] #mapctl { display: none; }
     #locate-btn { position: fixed; right: 16px; top: calc(16px + env(safe-area-inset-top, 0px)); }
     body:not([data-view=home]) #locate-btn, body.sel #locate-btn { display: none; }
     body:not([data-view=home]) #back, body.sel #back { display: grid; position: absolute; z-index: 6; left: 16px; top: calc(16px + env(safe-area-inset-top, 0px)); color: var(--ink); }
-    body.sel #redraw { display: none; }
     #hint { bottom: calc(24px + var(--safe)); left: 16px; right: 16px; transform: none; white-space: normal; padding: 18px; font-size: 18px; }
     .maplibregl-ctrl-bottom-right { bottom: var(--sheet) !important; }
 
@@ -284,30 +319,38 @@
     #route-modal { align-items: flex-end; padding: 0; }
     #route-modal .card { max-width: none; max-height: 92dvh; border-radius: 24px 24px 0 0; padding-bottom: calc(20px + var(--safe)); }
   }
-  #find-title { display: none; }
   @media (max-width: 860px) and (max-height: 740px) { #prof { --ph: 190px; } }
   @media (min-width: 861px) and (max-height: 720px) { #prof { --ph: 190px; } }
-  @media (min-width: 861px) { #presets, #surf .chips { flex-wrap: wrap; } .home-acts { display: grid; } .home-acts .js-zone { display: none; } }
+  @media (min-width: 861px) { #presets, #surf .chips, #loop .row { flex-wrap: wrap; } .home-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .home-acts .main { grid-column: 1 / -1; } .home-acts .js-zone { display: none; } #a-from { flex-wrap: wrap; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body data-view="home">
 <aside id="side">
   <button class="grab" id="grab" aria-label="Replier ou déplier le panneau"></button>
+  <header id="top">
+    <h1>Côte à côte</h1>
+    <button class="btn" id="a-back" aria-label="Accueil" title="Accueil"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4L6.5 11l7 7"></path></svg></button>
+    <div id="search" role="search">
+      <label>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>
+        <input id="q" type="search" autocomplete="off" aria-label="Chercher une ville, un col ou une rue" placeholder="Une ville, un col, une rue">
+      </label>
+      <div id="hits" hidden></div>
+    </div>
+  </header>
+  <div id="area" hidden>
+    <div class="row fold" id="a-from" role="group" aria-label="Où"></div>
+    <div id="a-tools" role="group" aria-label="Outil"><button class="chip" data-tool="find">Trouver</button><button class="chip" data-tool="zone">Enchaîner</button><button class="chip" data-tool="loop">Boucle</button></div>
+    <div class="fold" id="a-km"><label for="s-km"><span>Rayon</span><b id="o-km"></b></label><input id="s-km" type="range" min="1" max="20" step="1"></div>
+  </div>
   <section id="home">
     <header class="fold">
-      <h1>Côte à côte</h1>
-      <div id="search" role="search">
-        <label>
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>
-          <input id="q" type="search" autocomplete="off" aria-label="Chercher une ville, un col ou une rue" placeholder="Une ville, un col, une rue">
-        </label>
-        <div id="hits" hidden></div>
-      </div>
-      <h2 id="find-title">Trouve-moi une côte</h2>
       <div class="home-acts">
-        <button class="btn main" id="find-btn" aria-expanded="false">Trouve-moi une côte</button>
+        <button class="btn main" data-tool="find">Trouver une côte</button>
+        <button class="btn line" data-tool="zone">Enchaîner</button>
         <button class="btn line js-zone"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 16.5C3.500 15.500 2 13 2 10c0-4 4-7 9-7s9 2.800 9 6.500S16.500 16 12 16" stroke-dasharray="3 3.500"></path><circle cx="9.500" cy="16.500" r="2.500"></circle></svg>Entourer</button>
+        <button class="btn line" data-tool="loop"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.500 11a7.500 7.500 0 1 1-2.300-5.400M18.500 2.500v4h-4"/></svg>Boucle</button>
       </div>
       <div id="find-form" hidden>
         <p class="muted" id="place" aria-live="polite"></p>
@@ -318,15 +361,12 @@
         <label for="s-grade"><span>Pente moyenne</span><b id="o-grade"></b></label>
         <div class="bars" id="b-grade" aria-hidden="true" hidden></div>
         <input id="s-grade" type="range" min="3" max="20" step="1">
-        <label for="s-km"><span id="l-km"></span><b id="o-km"></b></label>
-        <input id="s-km" type="range" min="1" max="20" step="1">
-        <button class="btn small" id="find-here">Chercher au centre de la carte</button>
       </div>
     </header>
     <div class="list-head"><h2 id="list-title" aria-live="polite">Chargement des côtes</h2><p class="muted" id="list-sub"></p></div>
     <div class="items fold" id="items"><div class="intro">
       <p>Côte à côte est une carte gratuite de plus d'un million de côtes en France, dès 15 m de dénivelé. Pour chacune : longueur, pente, dénivelé, profil et revêtement.</p>
-      <p>Tu peux chercher une côte près de chez toi selon sa longueur et sa pente, pour du fractionné, une sortie trail ou la préparation d'un col à vélo. Tu peux aussi entourer une zone, enchaîner ses côtes et télécharger l'itinéraire en GPX.</p>
+      <p>Tu peux chercher une côte près de chez toi selon sa longueur et sa pente, pour du fractionné, une sortie trail ou la préparation d'un col à vélo. Tu peux aussi entourer une zone, enchaîner ses côtes, générer une boucle et télécharger l'itinéraire en GPX.</p>
       <p>Les données viennent d'OpenStreetMap. La carte a besoin de JavaScript ; les pages ci-dessous s'en passent.</p>
     </div></div>
     <nav id="more" class="fold" aria-label="Autres pages"><a href="/cols/">Grands cols</a><a href="/guides/">Guides</a><a href="/classement/">Classement</a><a href="/confidentialite/">Confidentialité</a><a href="#" data-mesure hidden>Mesure d'audience</a></nav>
@@ -337,6 +377,7 @@
       <h2 id="z-title"></h2>
       <p class="muted fold" id="z-ask"></p>
       <div class="row fold" id="z-goals"></div>
+      <div class="row fold" id="z-taste" role="group" aria-label="Type de côtes"></div>
     </header>
     <div class="items fold" id="z-list"></div>
     <footer id="z-foot">
@@ -345,6 +386,23 @@
       <button class="btn main" id="z-go">Enchaîner ces côtes</button>
     </footer>
   </section>
+  <section id="loop" hidden aria-label="Générateur de boucles">
+    <header>
+      <p class="muted" id="l-place" aria-live="polite"></p>
+    </header>
+    <div class="form fold">
+      <p>Pratique</p>
+      <div class="row" id="l-how" role="group" aria-label="Pratique"></div>
+      <label for="s-lkm"><span>Distance</span><b id="o-lkm"></b></label>
+      <input id="s-lkm" type="range" min="0" max="9" step="1">
+      <label for="s-lup"><span>Dénivelé</span><b id="o-lup"></b></label>
+      <input id="s-lup" type="range" min="0" max="500" step="10">
+      <p>Les côtes</p>
+      <div class="row" id="l-taste" role="group" aria-label="Type de côtes"></div>
+      <p class="note muted">Le départ et les côtes de la boucle sont envoyés à <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a>, un service gratuit qui calcule le trajet.</p>
+    </div>
+    <footer><button class="btn main" id="l-go">Générer une boucle</button></footer>
+  </section>
   <section id="trip" hidden aria-label="Itinéraire">
     <header>
       <button class="btn small" id="t-back"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4L6.5 11l7 7"></path></svg>Retour</button>
@@ -352,6 +410,7 @@
       <p class="muted" id="t-sub"></p>
       <svg class="fold" id="t-prof" viewBox="0 0 340 84" preserveAspectRatio="none" role="img" aria-label="Profil de l'itinéraire, montées en couleur"></svg>
       <p class="fold" id="t-note"></p>
+      <div id="t-more" hidden><button class="btn small line" id="t-again">Une autre boucle</button><div class="row" id="t-loops" role="group" aria-label="Boucles proposées"></div></div>
     </header>
     <div class="items fold" id="t-list"></div>
     <footer><button class="btn main" id="t-save">Télécharger le GPX</button><button class="btn" id="t-send" hidden>Envoyer</button></footer>
@@ -378,7 +437,6 @@
       <button id="basemap-btn" class="thumb-sat" aria-label="Changer de fond de plan"><span class="cap">Satellite</span></button>
     </div>
     <button class="btn main fab js-zone" id="zone-btn"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 16.5C3.500 15.500 2 13 2 10c0-4 4-7 9-7s9 2.800 9 6.500S16.500 16 12 16" stroke-dasharray="3 3.500"></path><circle cx="9.500" cy="16.500" r="2.500"></circle></svg>Entourer une zone</button>
-    <button class="btn fab" id="redraw" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 16.5C3.500 15.500 2 13 2 10c0-4 4-7 9-7s9 2.800 9 6.500S16.500 16 12 16" stroke-dasharray="3 3.500"></path><circle cx="9.500" cy="16.500" r="2.500"></circle></svg>Redessiner</button>
   </div>
   <section id="fiche" hidden aria-label="Fiche de la côte">
     <div class="id">
@@ -566,6 +624,7 @@
     else if (sel) setUrl();
     if (view === "zone") fillZone(zone.goal);
     else if (view === "find") runFind();
+    else if (view === "loop") { newLoop(); drawLoop(); }
     else map.once("idle", refreshHome);
   }
 
@@ -833,10 +892,10 @@
   // Quand une cote, une zone ou une recherche est en cours, le reste s'efface.
   function dimMap() {
     if (!ready) return;
-    const k = view === "zone" || view === "find" || view === "trip" ? 0.25 : sel ? 0.4 : 1;
+    const k = ["zone", "find", "trip", "loop"].includes(view) ? 0.25 : sel ? 0.4 : 1;
     map.setPaintProperty("climbs-line", "line-opacity", lineFade(k));
     map.setPaintProperty("climbs-case", "line-opacity", lineFade(k === 1 ? 0.8 : 0));
-    map.setLayoutProperty("climbs-label", "visibility", view === "zone" || view === "find" || view === "trip" ? "none" : "visible");
+    map.setLayoutProperty("climbs-label", "visibility", ["zone", "find", "trip", "loop"].includes(view) ? "none" : "visible");
     const inSel = sel ? "none" : "visible";
     map.setLayoutProperty("names", "visibility", view === "home" && !sel ? "visible" : "none");
     for (const id of ["marks-dot", "marks-num"]) map.setLayoutProperty(id, "visibility", inSel);
@@ -922,27 +981,31 @@
   });
 
   // --- etats de l'ecran ---
-  let view = "home"; // home | find | draw | zone
+  let view = "home"; // home | find | draw | zone | loop | trip
   let sel = null;    // cote ouverte
+  // Une zone = un lieu et un rayon, ou un dessin. Les trois outils s'y appliquent de la meme facon.
+  const TOOLS = ["find", "zone", "loop"];
+  const area = { drawn: false, kind: "", tool: "zone" };
   function setView(v) {
     view = v;
     document.body.dataset.view = v;
     document.body.classList.remove("min", "filters");
-    $("home").hidden = v === "zone" || v === "draw" || v === "trip";
+    $("home").hidden = v === "zone" || v === "draw" || v === "trip" || v === "loop";
+    $("loop").hidden = v !== "loop";
+    if (v !== "loop" && v !== "trip") stopLoop();
     $("trip").hidden = v !== "trip";
     if (v !== "trip") put("trip");
     $("zone").hidden = !(v === "zone" || v === "draw");
     $("find-form").hidden = v !== "find";
-    $("find-btn").setAttribute("aria-expanded", v === "find");
-    $("find-btn").textContent = v === "find" ? "Fermer la recherche sur mesure" : "Trouve-moi une côte";
-    $("zone-btn").hidden = v === "zone" || v === "draw" || v === "trip";
-    $("redraw").hidden = v !== "zone";
+    $("area").hidden = !TOOLS.includes(v);
+    if (TOOLS.includes(v)) drawArea();
+    $("zone-btn").hidden = v !== "home";
     $("hint").hidden = v !== "draw";
     $("pad").toggleAttribute("hidden", v !== "draw"); // SVG : pas de propriete `hidden`
     if (v === "home" || v === "draw") { put("focus"); put("names"); put("marks"); put("area"); }
     dimMap();
   }
-  function goHome() { if (sel) closeClimb(true); setView("home"); refreshHome(); map.once("idle", refreshHome); map.triggerRepaint(); }
+  function goHome() { area.drawn = false; if (sel) closeClimb(true); setView("home"); refreshHome(); map.once("idle", refreshHome); map.triggerRepaint(); }
   $("back").addEventListener("click", () => { if (sel) closeClimb(); else if (view === "trip") leaveTrip(); else goHome(); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
@@ -1144,7 +1207,7 @@
     $("q").value = p.name;
     if (sel) closeClimb(true);
     lastPlace = { at: { lng: p.center[0], lat: p.center[1] }, name: p.name };
-    if (view === "find") { find.at = lastPlace.at; find.where = "de " + p.name; runFind(true, true); return; }
+    if (TOOLS.includes(view)) { setPlace("place"); return; }
     if (view !== "home") setView("home");
     map.flyTo({ center: p.center, zoom: p.zoom, offset: [0, -sheetNow() / 2], duration: 1200 });
   });
@@ -1158,15 +1221,75 @@
   let findRun = 0, lastPlace = null;
 
   function findFrom() {
-    const c = map.getCenter(), seen = (p) => map.getBounds().contains([p.lng, p.lat]);
-    if (lastPlace && map.getZoom() > FULL_ZOOM - 2 && seen(lastPlace.at)) { find.at = lastPlace.at; find.where = "de " + lastPlace.name; }
-    else if (userPos && (map.getZoom() < FULL_ZOOM - 1 || seen(userPos))) { find.at = { lng: userPos.lng, lat: userPos.lat }; find.where = "de moi"; }
-    else { find.at = map.getZoom() < FULL_ZOOM - 2 ? null : { lng: c.lng, lat: c.lat }; find.where = "du centre choisi"; }
+    const c = map.getCenter(), seen = (p) => map.getBounds().contains([p.lng, p.lat]), near = map.getZoom() > FULL_ZOOM - 2;
+    const kind = lastPlace && near && seen(lastPlace.at) ? "place" : userPos && (map.getZoom() < FULL_ZOOM - 1 || seen(userPos)) ? "me" : near ? "map" : loadHome() ? "home" : "";
+    if (kind) usePlace(kind); else { find.at = null; area.kind = ""; }
   }
+  function usePlace(kind) {
+    // centre de la partie visible, au-dessus du panneau
+    const box = map.getContainer(), c = map.unproject([box.clientWidth / 2, (box.clientHeight - sheetNow()) / 2]);
+    const p = kind === "place" ? lastPlace.at : kind === "home" ? loadHome() : kind === "me" ? userPos : c;
+    area.drawn = false; area.kind = kind;
+    find.at = { lng: p.lng, lat: p.lat };
+    find.where = kind === "place" ? "de " + lastPlace.name : kind === "home" ? "de chez toi" : kind === "me" ? "de toi" : "du centre choisi";
+  }
+  function setPlace(kind) {
+    if (kind === "me" && !userPos) { if (geoWatch === null) startLocating({ center: true }); else showToast("Localisation en cours"); return; }
+    if (kind === "map" && map.getZoom() < FULL_ZOOM - 2) { showToast("Zoome d'abord sur le coin qui t'intéresse"); return; }
+    usePlace(kind);
+    runTool(true, true);
+  }
+  const areaKey = () => (area.drawn ? zone.poly : find.at);
+  // meme coin que la derniere fois : on garde les reglages choisis
+  function newArea() {
+    const k = areaKey(), a = find.adapted;
+    return !!k && k !== a && (!a || Array.isArray(k) || Array.isArray(a) || distM(k, a) > 1000);
+  }
+  function openTool(v) {
+    if (sel) closeClimb(true);
+    if (view === "home") findFrom();
+    track({ find: "trouve_une_cote", zone: "zone", loop: "outil_boucle" }[v]);
+    setView(v);
+    runTool(true);
+  }
+  function runTool(fit, fresh) {
+    drawArea();
+    if (view === "loop") { newLoop(); loadLoop(fit); }
+    else if (view === "zone") runZone(fit, fresh);
+    else runFind(fit, fresh || newArea());
+  }
+  function drawArea() {
+    const l = lastPlace ? [["place", lastPlace.name]] : [];
+    l.push(["draw", area.drawn ? "Redessiner la zone" : "Dessiner une zone"]);
+    if (loadHome()) l.push(["home", "Chez moi"]);
+    l.push(["me", "Ma position"], ["map", "Centre de la carte"]);
+    const on = area.drawn ? "draw" : area.kind;
+    $("a-from").innerHTML = l.sort((a, b) => (b[0] === on) - (a[0] === on)).map(([k, t]) => '<button class="chip" data-from="' + k + '" aria-pressed="' + (k === on) + '">' + esc(t) + "</button>").join("");
+    document.querySelectorAll("#a-tools [data-tool]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tool === view));
+    $("a-km").hidden = area.drawn || !find.at || view === "loop"; // une boucle a sa distance
+    $("s-km").value = find.km;
+    $("o-km").textContent = find.km + " km";
+  }
+  $("a-from").addEventListener("click", (e) => { const k = e.target.dataset.from; if (k === "draw") startDraw(); else if (k) setPlace(k); });
+  document.querySelectorAll("[data-tool]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.tool !== view) openTool(b.dataset.tool); }));
+  $("a-back").addEventListener("click", goHome);
+  // cotes de la zone, avec leur distance au lieu ; faux si un autre lieu a ete demande entre-temps
+  let poolRun = 0;
+  async function loadPool() {
+    const run = ++poolRun, key = areaKey();
+    if (find.poolAt === key) return true;
+    const pool = area.drawn ? zone.drawn.map((s) => ({ climb: s.c, d: s.c.bot ? distM(zoneStart(), s.c.bot) : 0, parts: [{ lines: () => s.lines }] })) : await climbsAround(key, MAX_KM);
+    if (run !== poolRun || key !== areaKey()) return false;
+    find.pool = pool; find.poolAt = key;
+    return true;
+  }
+  const inArea = (h, km = find.km) => area.drawn || h.d <= km * 1000;
+  const areaRing = () => (area.drawn ? [...zone.poly, zone.poly[0]] : circle(find.at, find.km * 1000));
+  const areaText = () => (area.drawn ? "dans ta zone" : "à moins de " + find.km + " km " + find.where);
 
   const fitsLen = (c, L) => c.len > L * 0.7 && c.len < L * 1.4;
   const fitsGrade = (c, g) => Math.abs(c.grade - g) <= Math.max(1.5, g * 0.2);
-  const within = (km) => find.pool.filter((h) => h.d <= km * 1000 && passes(h.climb));
+  const within = (km) => find.pool.filter((h) => inArea(h, km) && passes(h.climb));
 
   // Le reglage le mieux servi ici, en favorisant un peu les vraies montees : court en ville, plus
   // long pres des cols. Il faut assez de cotes pour avoir le choix.
@@ -1189,7 +1312,7 @@
       const s = speciality(within(find.km));
       if (s) [find.len, find.grade] = s;
       find.preset = LOCAL;
-      find.adapted = find.at;
+      find.adapted = areaKey();
     }
     const hits = within(find.km), cs = hits.map((h) => h.climb);
     find.best = speciality(hits);
@@ -1220,12 +1343,12 @@
   }
   const placeText = () => {
     const cs = within(find.km).map((h) => h.climb);
-    if (!cs.length) return "Aucune côte à moins de " + find.km + " km" + (filtered() ? " avec ces filtres" : "") + ".";
+    if (!cs.length) return "Aucune côte " + areaText() + (filtered() ? " avec ces filtres" : "") + ".";
     const long = cs.reduce((a, b) => (b.len > a.len ? b : a)), mid = (k) => cs.map((c) => c[k]).sort((a, b) => a - b)[cs.length >> 1];
-    return plural(cs.length) + " à moins de " + find.km + " km : le plus souvent autour de " + dist(Math.round(mid("len") / 50) * 50 || 50) + " à " + fr(mid("grade")) + " %, jusqu'à " + dist(long.len) + ".";
+    return plural(cs.length) + " " + areaText() + " : le plus souvent autour de " + dist(Math.round(mid("len") / 50) * 50 || 50) + " à " + fr(mid("grade")) + " %, jusqu'à " + dist(long.len) + ".";
   };
   function drawFindForm() {
-    const near = find.at && find.pool.length;
+    const near = areaKey() && find.pool.length;
     const has = (l, g, km) => !near || within(km).some((h) => fitsLen(h.climb, LENS[l]) && fitsGrade(h.climb, g));
     const list = PRESETS.filter(([, l, g, km]) => has(l, g, km));
     if (near && find.best) list.unshift([LOCAL, ...find.best, find.km]);
@@ -1234,7 +1357,6 @@
       return '<button class="chip" data-label="' + label + '" data-set="' + [l, g, km] + '" aria-pressed="' + on + '">' + label + "</button>";
     }).join("");
     for (const [id, r, v] of [["s-len", find.lens, find.len], ["s-grade", find.grades, find.grade]]) { if (r) { $(id).min = r[0]; $(id).max = r[1]; } $(id).value = v; }
-    $("s-km").value = find.km;
     for (const [id, bars, now] of [["b-len", find.bars && find.bars.len, find.len - (find.lens || [0])[0]], ["b-grade", find.bars && find.bars.grade, find.grade - (find.grades || [0])[0]]]) {
       const max = bars ? Math.max(...bars) : 0;
       $(id).hidden = !near || !max;
@@ -1242,59 +1364,37 @@
     }
     $("o-len").textContent = "environ " + dist(LENS[find.len]).replace(",0", "");
     $("o-grade").textContent = "environ " + find.grade + " %";
-    $("o-km").textContent = find.km + " km";
-    $("l-km").textContent = find.at ? "Autour " + find.where + ", à moins de" : "À moins de";
     $("place").textContent = near ? placeText() : "";
   }
   async function runFind(fit, adapt, follow) {
     const run = ++findRun;
-    if (!find.at) {
-      find.pool = []; find.bars = null;
+    if (!areaKey()) {
+      find.pool = []; find.poolAt = null; find.bars = null;
       drawFindForm(); setLocal(null);
       put("focus"); put("area");
       $("list-title").textContent = "Où veux-tu grimper ?";
-      $("list-sub").textContent = "Cherche une ville, zoome sur un coin puis appuie sur « Chercher au centre de la carte », ou active ta position.";
+      $("list-sub").textContent = "Cherche une ville, active ta position ou dessine une zone.";
       $("items").innerHTML = "";
       return;
     }
     try {
-      if (find.poolAt !== find.at) {
-        const at = find.at, pool = await climbsAround(at, MAX_KM);
-        if (run !== findRun || view !== "find") return;
-        find.pool = pool; find.poolAt = at;
-      }
+      if (!(await loadPool()) || run !== findRun || view !== "find") return;
     } catch (e) { if (run === findRun) { $("list-title").textContent = "Les côtes n'ont pas pu être chargées"; $("list-sub").textContent = "Vérifie ta connexion puis réessaie."; } return; }
     adaptFind(adapt, follow);
-    drawFindForm();
-    setLocal(find.pool.filter((h) => h.d <= find.km * 1000).map((h) => h.climb));
+    drawArea(); drawFindForm();
+    setLocal(find.pool.filter((h) => inArea(h)).map((h) => h.climb));
     const L = LENS[find.len], gap = (c) => Math.abs(Math.log(c.len / L)) * 3 + Math.abs(c.grade - find.grade) / 2;
     const hits = within(find.km).filter(({ climb: c }) => fitsLen(c, L) && fitsGrade(c, find.grade))
       .sort((a, b) => b.climb.named - a.climb.named || gap(a.climb) - gap(b.climb));
     $("list-title").textContent = hits.length ? plural(hits.length) + " à ta mesure" : "Aucune côte à cette mesure";
-    $("list-sub").textContent = hits.length ? (hits.length > 40 ? "Les 40 plus proches de ta demande" : "") : "Élargis la distance ou change la pente.";
-    $("items").innerHTML = hits.slice(0, 40).map((h) => itemHtml(h.climb, h.d / 1000)).join("");
+    $("list-sub").textContent = hits.length ? (hits.length > 40 ? "Les 40 plus proches de ta demande" : "") : area.drawn ? "Change la longueur ou la pente, ou redessine ta zone." : "Élargis le rayon ou change la pente.";
+    $("items").innerHTML = hits.slice(0, 40).map((h) => itemHtml(h.climb, area.drawn ? null : h.d / 1000)).join("");
     put("focus", hits.slice(0, 40).map((h) => feat("MultiLineString", h.parts.flatMap((f) => f.lines()), { idx: h.climb.idx, avg_grade: h.climb.grade, on: true })));
-    const ring = circle(find.at, find.km * 1000);
+    const ring = areaRing();
     put("area", [feat("Polygon", [ring])]);
     if (fit) fitPoints(ring);
     markRow();
   }
-  function openFind() {
-    track("trouve_une_cote");
-    if (sel) closeClimb(true);
-    findFrom();
-    setView("find");
-    // meme coin que la derniere fois : on garde les reglages choisis
-    runFind(true, !!find.at && (!find.adapted || distM(find.at, find.adapted) > 1000));
-  }
-  $("find-btn").addEventListener("click", () => (view === "find" ? goHome() : openFind()));
-  $("find-here").addEventListener("click", () => {
-    if (map.getZoom() < FULL_ZOOM - 2) { showToast("Zoome d'abord sur le coin qui t'intéresse"); return; }
-    // centre de la partie visible, au-dessus du panneau
-    const box = map.getContainer(), c = map.unproject([box.clientWidth / 2, (box.clientHeight - sheetNow()) / 2]);
-    find.at = { lng: c.lng, lat: c.lat }; find.where = "du centre choisi";
-    runFind(true, true);
-  });
   $("presets").addEventListener("click", (e) => {
     const { set, label } = e.target.dataset;
     if (!set) return;
@@ -1310,7 +1410,8 @@
     if (key !== "km") find.preset = null;
     drawFindForm();
     clearTimeout(findTimer);
-    findTimer = setTimeout(() => runFind(key === "km", false, key !== "grade"), 200);
+    drawArea();
+    findTimer = setTimeout(() => { if (view === "zone") runZone(true); else if (view === "find") runFind(key === "km", false, key !== "grade"); }, 200);
   });
 
   function circle(p, meters, steps = 64) {
@@ -1569,7 +1670,7 @@
     const [lng, lat] = f.geometry.coordinates, name = [].concat(f.properties.name || t.town)[0];
     $("q").value = name;
     lastPlace = { at: { lng, lat }, name };
-    find.at = lastPlace.at; find.where = "de " + name; find.adapted = find.at; find.preset = null;
+    usePlace("place"); find.adapted = find.at; find.preset = null;
     find.len = LENS.reduce((a, L, i) => (Math.abs(Math.log(L / t.len)) < Math.abs(Math.log(LENS[a] / t.len)) ? i : a), 0);
     find.grade = t.grade; find.km = t.km;
     setView("find");
@@ -1610,7 +1711,7 @@
   });
 
   // --- entourer une zone ---
-  const zone = { poly: null, all: [], here: [], on: [], goal: 600 };
+  const zone = { poly: null, drawn: [], all: [], here: [], on: [], goal: 600 };
   let draw = null, snap = [], counted = 0;
   const pad = $("pad");
 
@@ -1621,17 +1722,17 @@
       if (map.getZoom() < 8) { showToast("Zoome d'abord sur un coin, ou cherche une ville"); return; }
       map.easeTo({ zoom: FULL_ZOOM + 0.05, duration: 500 });
     }
+    if (view !== "draw") area.tool = TOOLS.includes(view) ? view : "zone"; // le dessin fini, on retrouve son outil
     setView("draw");
     draw = null;
     $("pad-path").setAttribute("d", "");
     $("z-title").textContent = "Entoure ta zone";
     $("z-ask").textContent = "Dessine librement sur la carte. Les côtes prises dans le tracé apparaîtront ici.";
-    $("z-goals").innerHTML = $("z-list").innerHTML = "";
+    $("z-goals").innerHTML = $("z-taste").innerHTML = $("z-list").innerHTML = "";
     $("z-foot").hidden = true;
     $("hint").textContent = narrow() ? "Entoure un coin avec le doigt" : "Entoure un coin de carte, sans lâcher le bouton";
   }
   document.querySelectorAll(".js-zone").forEach((b) => b.addEventListener("click", startDraw));
-  $("redraw").addEventListener("click", startDraw);
   $("z-close").addEventListener("click", goHome);
 
   // Photo des cotes affichees, decoupees en petits morceaux avec leur longueur : le comptage
@@ -1693,38 +1794,57 @@
     if (!draw || e.pointerId !== drawPointer) return;
     const d = draw;
     draw = null; drawPointer = null;
-    const area = Math.abs(d.reduce((a, p, i) => { const q = d[(i + 1) % d.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
-    if (area < 1500) { startDraw(); showToast("Entoure une zone un peu plus grande"); return; }
+    const size = Math.abs(d.reduce((a, p, i) => { const q = d[(i + 1) % d.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+    if (size < 1500) { startDraw(); showToast("Entoure une zone un peu plus grande"); return; }
     track("zone");
     zone.poly = toPoly(d);
     // on garde ce qui entre dans le trace sans tenir compte des filtres changes ensuite
-    zone.all = inside(zone.poly);
-    zone.here = zone.all.map((s) => s.c);
+    zone.drawn = inside(zone.poly);
     snap = [];
-    setView("zone");
-    put("area", [feat("Polygon", [[...zone.poly, zone.poly[0]]])]);
-    fillZone(600);
-    fitPoints(zone.poly);
+    area.drawn = true; area.kind = "draw";
+    setView(area.tool);
+    runTool(true, true);
   });
+
+  let zoneRun = 0;
+  async function runZone(fit, fresh) {
+    const run = ++zoneRun, blank = (title, text) => {
+      $("z-title").textContent = title; $("z-ask").textContent = text;
+      $("z-goals").innerHTML = $("z-taste").innerHTML = $("z-list").innerHTML = ""; $("z-foot").hidden = true;
+    };
+    if (!areaKey()) { blank("Où veux-tu grimper ?", "Cherche une ville, active ta position ou dessine une zone."); setLocal(null); return; }
+    if (find.poolAt !== areaKey()) blank("Chargement des côtes", "");
+    try { if (!(await loadPool()) || run !== zoneRun || view !== "zone") return; }
+    catch (e) { if (run === zoneRun) blank("Les côtes n'ont pas pu être chargées", "Vérifie ta connexion puis réessaie."); return; }
+    if (fresh || newArea()) adaptFind(true);
+    zone.poly = area.drawn ? zone.poly : areaRing().slice(0, -1);
+    zone.all = area.drawn ? zone.drawn : find.pool.filter((h) => inArea(h)).map((h) => ({ c: h.climb, get lines() { return h.parts.flatMap((f) => f.lines()); } }));
+    zone.here = zone.all.map((s) => s.c);
+    put("area", [feat("Polygon", [areaRing()])]);
+    drawArea();
+    fillZone(zone.goal);
+    if (fit) fitPoints(zone.poly);
+  }
 
   const zoneList = () => zone.all.filter((s) => passes(s.c));
   // point de depart suppose pour ordonner : chez soi ou ma position si c'est a cote, sinon le milieu de la zone
   function zoneStart() {
     const xs = zone.poly.map((p) => p[0]), ys = zone.poly.map((p) => p[1]);
     const mid = { lng: (Math.min(...xs) + Math.max(...xs)) / 2, lat: (Math.min(...ys) + Math.max(...ys)) / 2 };
-    return [userPos, loadHome()].find((p) => p && distM(p, mid) < 40000) || mid;
+    return (!area.drawn && find.at) || [userPos, loadHome()].find((p) => p && distM(p, mid) < 40000) || mid;
   }
   // Sortie : on enchaine la cote qui rapporte le plus de denivele pour le moins de liaison,
   // jusqu'au denivele voulu (0 = toutes).
   function plan(goal, list) {
     // les cotes a pied ne sont prises d'office que s'il n'y a rien d'autre (filtre Escaliers)
     const ok = list.filter((c) => c.bot && c.top), bikes = ok.filter((c) => c.bike);
+    const like = liking(ok);
     let left = bikes.length ? bikes : ok, here = zoneStart(), sum = 0;
     const out = [], smallest = left.reduce((a, b) => (!a || b.gain < a.gain ? b : a), null);
     if (!goal) out.push(...left);
     while (goal && left.length && sum < goal * 0.95) {
       let next = null, bd = Infinity;
-      for (const c of left) if (sum + c.gain <= goal * 1.15) { const d = (distM(here, c.bot) + 400) / c.gain; if (d < bd) { bd = d; next = c; } }
+      for (const c of left) if (sum + c.gain <= goal * 1.15) { const d = (distM(here, c.bot) + 400) / (c.gain * like(c)); if (d < bd) { bd = d; next = c; } }
       if (!next) break;
       out.push(next); sum += next.gain; here = next.top;
       left = left.filter((c) => c !== next);
@@ -1741,10 +1861,11 @@
     setLocal(zone.here);
     const list = zoneList(), foot = list.filter((s) => !s.c.bike).length, on = zone.on;
     const rank = new Map(on.map((c, i) => [c.idx, i + 1]));
-    $("z-title").textContent = plural(list.length) + " dans ta zone";
-    $("z-ask").textContent = list.length ? "Combien veux-tu grimper ?" : filtered() ? "Aucune avec ces filtres. Change-les ou entoure un autre coin." : "Entoure un autre coin, ou élargis le tracé.";
-    $("z-goals").innerHTML = list.length ? [[0, "Toutes"], [300, "300 m"], [600, "600 m"], [1000, "1 000 m"]].map(([g, l]) =>
+    $("z-title").textContent = plural(list.length) + (area.drawn ? " dans ta zone" : " à moins de " + find.km + " km");
+    $("z-ask").textContent = list.length ? "Combien veux-tu grimper ?" : filtered() ? "Aucune avec ces filtres. Change-les ou essaie un autre coin." : "Essaie un autre coin, ou élargis la zone.";
+    $("z-goals").innerHTML = list.length ? [[0, "Toutes"], [300, "300 m"], [600, "600 m"], [1000, "1 000 m"]].filter(([g]) => g || list.length <= 200).map(([g, l]) =>
       '<button class="chip" data-goal="' + g + '" aria-pressed="' + (zone.goal === g) + '">' + l + "</button>").join("") : "";
+    $("z-taste").innerHTML = list.length ? tasteChips() : "";
     const rest = list.map((s) => s.c).filter((c) => !rank.has(c.idx)).sort((a, b) => b.named - a.named || b.gain - a.gain);
     const rows = on.concat(rest), MAX = 200;
     $("z-list").innerHTML = rows.slice(0, MAX).map((c) => {
@@ -1757,20 +1878,22 @@
     const walk = on.some((c) => !c.bike);
     $("z-note").textContent = walk ? "Avec des côtes à pied : l'itinéraire sera calculé à pied" : foot ? plural(foot) + " à pied, à ajouter toi-même" : "";
     $("z-go").classList.toggle("off", !on.length);
-    put("focus", list.map((s) => feat("MultiLineString", s.lines, { idx: s.c.idx, avg_grade: s.c.grade, on: rank.has(s.c.idx) })).sort((a, b) => a.properties.on - b.properties.on));
+    const drawn = list.length > 1500 ? new Set(rows.slice(0, 1500)) : null; // au-dela, la carte rame
+    put("focus", list.filter((s) => !drawn || drawn.has(s.c)).map((s) => feat("MultiLineString", s.lines, { idx: s.c.idx, avg_grade: s.c.grade, on: rank.has(s.c.idx) })).sort((a, b) => a.properties.on - b.properties.on));
     put("marks", on.length > 30 ? [] : on.map((c, i) => feat("Point", [c.bot.lng, c.bot.lat], { n: String(i + 1) })));
   }
+  $("z-taste").addEventListener("click", (e) => { if (e.target.dataset.taste) { loop.taste = e.target.dataset.taste; fillZone(zone.goal); } });
   $("z-goals").addEventListener("click", (e) => { if (e.target.dataset.goal) fillZone(+e.target.dataset.goal); });
   $("z-list").addEventListener("click", (e) => {
     const row = e.target.closest("[data-idx]"), c = row && known.get(+row.dataset.idx);
     if (!c) return;
     if (!e.target.closest(".pick")) { openClimb(c); return; }
     if (!c.bot || !c.top) { showToast("Les extrémités de cette côte sont inconnues"); return; }
-    const top = $("z-list").scrollTop;
+    const box = narrow() ? $("zone") : $("z-list"), top = box.scrollTop;
     zone.goal = null;
     zone.on = zone.on.includes(c) ? zone.on.filter((k) => k !== c) : zone.on.concat(c);
     drawZone();
-    $("z-list").scrollTop = top;
+    box.scrollTop = top;
   });
 
   // --- itineraire et GPX ---
@@ -1841,7 +1964,7 @@
       gain: seq.reduce((a, c) => a + c.gain, 0), climbM: seq.reduce((a, c) => a + c.len, 0) };
   }
 
-  class RouteError extends Error {}
+  class RouteError extends Error { constructor(text, more) { super(text); Object.assign(this, more); } }
   const answers = new Map();
   // Itineraire passant par `points`. Rend la reponse, ou { bad: rang du point qui n'est relie a rien }.
   async function ask(points, profile, signal) {
@@ -1851,7 +1974,7 @@
       let text = "", ok = false, busy = false;
       const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 45000), relay = () => stop.abort();
       signal.addEventListener("abort", relay);
-      try { const res = await fetch(url, { signal: stop.signal }); text = await res.text(); ok = res.ok; busy = res.status === 403 || res.status === 429; }
+      try { const res = await fetch(url, { signal: stop.signal }); text = await res.text(); ok = res.ok; busy = res.status === 403 || res.status === 429 || text.includes("watchdog"); }
       catch (e) { /* reseau coupe ou trop long : on retente une fois */ }
       finally { clearTimeout(timer); signal.removeEventListener("abort", relay); }
       if (signal.aborted) throw new DOMException("", "AbortError");
@@ -1868,7 +1991,7 @@
       const via = /^(from|to|via(\d+))-position not mapped/.exec(text), part = /island detected for section (\d+)/.exec(text);
       if (via) return { bad: via[1] === "from" ? 0 : via[2] ? +via[2] : points.length - 1 };
       if (part) return { bad: Math.min(+part[1] + 1, points.length - 1) };
-      if (attempt) throw new RouteError(busy ? "Le service d'itinéraire est très demandé. Réessaie dans une minute ou deux." : "Le service d'itinéraire ne répond pas. Vérifie ta connexion ou réessaie dans un moment.");
+      if (attempt) throw new RouteError(busy ? "Le service d'itinéraire est très demandé. Réessaie dans une minute ou deux." : "Le service d'itinéraire ne répond pas. Vérifie ta connexion ou réessaie dans un moment.", { down: true });
       await new Promise((ok) => setTimeout(ok, busy ? 6000 : 1200));
     }
   }
@@ -1891,12 +2014,15 @@
   const WRONG = (t) => t.includes(" reversedirection=yes ") && / oneway=(yes|1|true) | junction=roundabout /.test(t) && !/ oneway:bicycle=no | cycleway(:\w+)?=opposite/.test(t);
   // Une seule demande pour une dizaine de cotes : liaisons + passage par chaque cote, ce qui dit
   // aussi si elle se monte a contresens d'un sens unique. { bad: cote injoignable, ou null pour le depart }.
-  async function group(before, climbs, after, profile, signal) {
-    const points = [before, ...climbs.flatMap((c) => [c.bot, c.top]), ...(after ? [after] : [])];
-    const a = await ask(points, profile, signal);
-    if ("bad" in a) return { bad: a.bad ? climbs[(a.bad - 1) >> 1] || null : null };
-    const cut = passages(points, a.pts), at = runs(a.pts), links = [], wrong = climbs.map(() => 0);
-    for (let j = 0; j + 1 < points.length; j += 2) links.push(distM(points[j], points[j + 1]) < 15 ? [] : a.pts.slice(cut[j], cut[j + 1] + 1));
+  // `vias` : points de passage avant une cote (ou avant l'arrivee, cle null), pour les boucles.
+  async function group(before, climbs, after, profile, signal, vias) {
+    const pass = (c) => ((vias && vias.get(c)) || []).map((p) => ({ p, bad: p, via: true }));
+    const stops = [{ p: before }, ...climbs.flatMap((c) => [...pass(c), { p: c.bot, bad: c }, { p: c.top, bad: c }]), ...(after ? [...pass(null), { p: after }] : [])];
+    const a = await ask(stops.map((s) => s.p), profile, signal);
+    if ("bad" in a) return { bad: (stops[a.bad] || {}).bad || null };
+    const points = stops.filter((s) => !s.via).map((s) => s.p);
+    const hits = passages(stops.map((s) => s.p), a.pts), cut = hits.filter((_, i) => !stops[i].via), tips = hits.filter((_, i) => stops[i].via), at = runs(a.pts), links = [], wrong = climbs.map(() => 0);
+    for (let j = 0; j + 1 < points.length; j += 2) links.push(distM(points[j], points[j + 1]) < 15 ? [] : noSpur(a.pts.slice(cut[j], cut[j + 1] + 1), tips.filter((t) => t > cut[j] && t < cut[j + 1]).map((t) => t - cut[j])));
     const sum = a.ways.reduce((k, w) => k + w.d, 0) || 1, k = at[at.length - 1] / sum;
     let d = 0;
     for (const w of a.ways) {
@@ -1905,6 +2031,23 @@
       if (WRONG(w.tags)) climbs.forEach((c, i) => { if (mid > at[cut[2 * i + 1]] && mid < at[cut[2 * i + 2]]) wrong[i] += w.d; });
     }
     return { links, wrong, off: distM(before, ll(a.pts[cut[0]])) };
+  }
+  // Un point de passage pose a l'ecart ferait un aller-retour, parfois par la voie d'a cote : on
+  // remonte des deux cotes du point tant que les deux traces se suivent, et on coupe la.
+  function noSpur(line, tips) {
+    let out = line;
+    for (const tip of tips.sort((a, b) => b - a)) {
+      const at = runs(out), top = at.length - 1;
+      let a = tip, b = tip, cut = null;
+      while (a > 0 && b < top) {
+        if (at[tip] - at[a - 1] <= at[b + 1] - at[tip]) a--; else b++;
+        const near = nearLines(ll(out[a]), [out.slice(b, b + 3)]);
+        if (near > 40) break;
+        if (near < 15) cut = [a, b];
+      }
+      if (cut && at[cut[1]] - at[cut[0]] > 40) out = out.slice(0, cut[0] + 1).concat(out.slice(cut[1] + 1));
+    }
+    return out;
   }
   async function pool(jobs, tick) {
     const out = [];
@@ -1935,15 +2078,18 @@
       const jobs = [];
       for (let i = 0; i < seq.length; i += ROUTE_GROUP) {
         const part = seq.slice(i, i + ROUTE_GROUP), last = i + ROUTE_GROUP >= seq.length;
-        jobs.push(() => group(i ? seq[i - 1].top : r.start, part, last ? end : null, r.how, signal));
+        jobs.push(() => group(i ? seq[i - 1].top : r.start, part, last ? end : null, r.how, signal, r.vias));
       }
       let done = 0;
       const parts = await pool(jobs, () => progress(++done / jobs.length));
       const bad = parts.filter((p) => "bad" in p);
       if (!bad.length) { links = parts.flatMap((p) => p.links); wrong = parts.flatMap((p) => p.wrong); off = parts[0].off; break; }
-      if (bad.some((p) => !p.bad)) throw new RouteError("Ce départ est trop loin d'une route ou d'un chemin.");
+      if (bad.some((p) => !p.bad)) throw new RouteError("Ce départ est trop loin d'une route ou d'un chemin.", { start: true });
       if (++tries > 6) throw new RouteError("Trop de côtes sont injoignables ici. Retires-en quelques-unes ou essaie à pied.");
-      for (const p of bad) dropped.push(p.bad);
+      for (const { bad: b } of bad) {
+        const key = r.vias && [...r.vias.keys()].find((k) => r.vias.get(k).includes(b));
+        if (key !== undefined && key !== false) r.vias.set(key, r.vias.get(key).filter((p) => p !== b)); else dropped.push(b);
+      }
     }
     const oneway = r.how === "hiking-mountain" ? [] : seq.filter((c, i) => wrong[i] > 20);
     // assemblage : liaison, cote, liaison... les altitudes des liaisons sont recalees sur celles des cotes
@@ -1987,6 +2133,10 @@
     if (t.oneway.length) note.push("Attention, sens unique possible en montant : " + t.oneway.map((c) => c.name).join(", ") + ".");
     const loose = t.how === "fastbike" ? t.seq.filter((c) => ["gravel", "dirt"].includes(catOf(c))) : [];
     if (loose.length) note.push("Non goudronné : " + loose.map((c) => c.name).join(", ") + ".");
+    if (t.asked && Math.abs(t.km - t.asked) > t.asked * 0.15) note.push("Je n'ai pas trouvé plus proche de " + dist(t.asked) + " ici.");
+    if (t.twice > 0.25) note.push("Environ " + Math.round(t.twice * 10) * 10 + " % du trajet repasse au même endroit.");
+    $("t-more").hidden = !t.asked;
+    $("t-loops").innerHTML = t.asked && loop.list.length > 1 ? loop.list.map((x, i) => '<button class="chip" data-loop="' + i + '" aria-label="Boucle ' + (i + 1) + '" aria-pressed="' + (x === t) + '">' + (i + 1) + "</button>").join("") : "";
     $("t-note").textContent = note.join(" ");
     $("t-list").innerHTML = t.climbs.map((k) => itemHtml(k.c, null, "au km " + fr(k.from / 1000, 1))).join("");
     // profil : toute la sortie en vert clair, les montees dans leur couleur de pente
@@ -2008,11 +2158,17 @@
     put("focus", t.climbs.map((k) => feat("LineString", k.c.line, { idx: k.c.idx, avg_grade: k.c.grade, on: true })));
     put("marks", t.seq.map((c, i) => feat("Point", [c.bot.lng, c.bot.lat], { n: String(i + 1) })));
   }
+  function backTo(tool) {
+    setView(tool);
+    if (tool === "find") { runFind(true); return; }
+    if (tool === "loop") { drawLoop(); if (areaKey()) fitPoints(loopRing()); return; }
+    put("area", [feat("Polygon", [areaRing()])]); drawZone(); fitPoints(zone.poly);
+  }
   function showTrip(t) {
     const from = view, climb = sel;
     if (sel) closeClimb(true);
     trip = t;
-    t.back = from === "zone" ? () => { setView("zone"); put("area", [feat("Polygon", [[...zone.poly, zone.poly[0]]])]); drawZone(); fitPoints(zone.poly); }
+    if (!t.back) t.back = TOOLS.includes(from) ? () => { backTo(from); if (climb) openClimb(climb); }
       : () => { goHome(); if (climb) openClimb(climb); };
     setView("trip");
     drawTrip();
@@ -2141,6 +2297,264 @@
   $("route-pick").addEventListener("click", startPicking);
   $("pick-cancel").addEventListener("click", () => stopPicking(true));
 
+  // --- generateur de boucles ---
+  // On tire au hasard des centaines d'ebauches (un cercle qui passe par le depart, les cotes proches
+  // du cercle, des points de passage la ou il n'y en a pas), on garde la meilleure, et BRouter ne
+  // calcule que celle-la. L'ecart mesure corrige l'ebauche suivante. Le hasard donne la variete.
+  const LOOP_KM = { bike: [10, 15, 20, 25, 30, 40, 50, 60, 80, 100], foot: [3, 5, 8, 10, 12, 15, 20, 25, 30, 40] };
+  const TASTES = { any: "Peu importe", steep: "Raides", long: "Longues" };
+  const loop = { how: "trekking", km: 4, gain: null, max: 0, step: 10, taste: "any",
+    min: 0, raw: [], rawAt: null, rawKm: 0, list: [], used: new Map(), turns: [], detour: 1.35, rise: 6 };
+  let loopRun = 0, loopAbort = null, loopLoad = 0, loopTimer = null;
+  const loopKms = () => LOOP_KM[loop.how === "hiking-mountain" ? "foot" : "bike"];
+  const loopM = () => loopKms()[loop.km] * 1000;
+
+  // gout pour les cotes raides ou longues, par rapport a ce que le coin propose
+  function liking(list) {
+    if (loop.taste === "any" || !list.length) return () => 1;
+    const key = loop.taste === "steep" ? "grade" : "len", from = list.map((c) => c[key]).sort((a, b) => a - b)[Math.floor(list.length * 0.7)];
+    return (c) => (c[key] >= from ? 4 : 0.3);
+  }
+  const chipRow = (o, on, key) => o.map(([k, l]) => '<button class="chip" data-' + key + '="' + k + '" aria-pressed="' + (k === on) + '">' + esc(l) + "</button>").join("");
+  const tasteChips = () => chipRow(Object.entries(TASTES), loop.taste, "taste");
+  // cotes utilisables : filtres de la carte, pratique, et pas plus longues que le tiers de la boucle
+  function loopPool(D) {
+    const src = area.drawn ? zone.drawn.map((s) => s.c) : loop.raw.map((h) => h.climb);
+    const ok = src.filter((c) => c.bot && c.top && passes(c) && c.len < D * 0.35 && (loop.how === "hiking-mountain" || c.bike) &&
+      !(loop.how === "fastbike" && ["gravel", "dirt"].includes(catOf(c))));
+    if (!ok.length) return [];
+    const o = area.drawn ? ok[0].bot : find.at, k = 111320 * Math.cos((o.lat * Math.PI) / 180);
+    const taste = liking(ok);
+    const xy = (p) => [(p.lng - o.lng) * k, (p.lat - o.lat) * 111320];
+    const out = ok.map((c) => {
+      const a = xy(c.bot), b = xy(c.top);
+      return { c, a, b, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, w: Math.sqrt(c.gain) * taste(c) * (c.named ? 1 : 0.5) };
+    });
+    out.back = (x, y) => ({ lng: o.lng + x / k, lat: o.lat + y / 111320 });
+    return out;
+  }
+  // une ebauche ; `G` infini = le plus de denivele possible
+  function sketch(P, D, G, ban) {
+    const first = area.drawn ? P[Math.floor(Math.random() * P.length)] : null;
+    if (first && ban.has(first.c)) return null;
+    const S = first ? first.a : [0, 0], turn = Math.random() * 2 * Math.PI, dir = Math.random() < 0.5 ? 1 : -1;
+    const R = (D / loop.detour / (2 * Math.PI)) * (0.7 + Math.random() * 0.4), C = [S[0] + R * Math.cos(turn), S[1] + R * Math.sin(turn)];
+    const a0 = turn + Math.PI, room = G - (loop.rise * D * 0.8) / 1000;
+    const most = loop.how === "hiking-mountain" ? clamp(Math.round(D / 1500), 2, 10) : clamp(Math.round(D / 3500), 3, 16);
+    const near = [];
+    for (const p of P) {
+      if (p === first || ban.has(p.c) || p.c.gain > Math.max(room, G * 0.4)) continue;
+      const dx = p.x - C[0], dy = p.y - C[1], r = Math.hypot(dx, dy);
+      if (Math.abs(r - R) > 0.35 * R) continue;
+      const t = ((((Math.atan2(dy, dx) - a0) * dir) / (2 * Math.PI)) % 1 + 1) % 1;
+      // une cote qui monte dans le sens de la boucle evite un aller-retour
+      const along = ((p.b[0] - p.a[0]) * -dy + (p.b[1] - p.a[1]) * dx) * dir > 0;
+      near.push({ p, t, key: Math.random() ** (1 / (p.w * (along ? 1 : 0.25) * (loop.used.has(p.c.idx) ? 0.15 : 1))) });
+    }
+    near.sort((a, b) => b.key - a.key);
+    const stops = first ? [{ p: first, t: 0 }] : [];
+    let sum = first ? first.c.gain : 0;
+    for (const n of near) {
+      if (stops.length >= most || sum >= room * 0.95) break;
+      if (stops.length && sum + n.p.c.gain > room * 1.1) continue;
+      if (stops.some((s) => Math.hypot(s.p.x - n.p.x, s.p.y - n.p.y) < 150 || Math.hypot(s.p.b[0] - n.p.b[0], s.p.b[1] - n.p.b[1]) < 60)) continue;
+      stops.push(n); sum += n.p.c.gain;
+    }
+    if (!stops.length) return null;
+    stops.sort((a, b) => a.t - b.t);
+    // points de passage dans les grands vides, pour que la boucle reste une boucle
+    const vias = new Map();
+    let last = 0, here = S, link = 0, climb = 0;
+    for (const s of [...stops, null]) {
+      const t = s ? s.t : 1, n = Math.ceil((t - last) / 0.3) - 1, add = [];
+      for (let i = 1; i <= n; i++) {
+        const a = a0 + dir * 2 * Math.PI * (last + ((t - last) * i) / (n + 1)), q = [C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)], g = P.back(...q);
+        if (area.drawn && !inPoly(g.lng, g.lat, zone.poly)) continue;
+        add.push(g); link += Math.hypot(q[0] - here[0], q[1] - here[1]); here = q;
+      }
+      if (add.length) vias.set(s ? s.p.c : null, add);
+      const to = s ? s.p.a : S;
+      link += Math.hypot(to[0] - here[0], to[1] - here[1]);
+      if (s) { here = s.p.b; climb += s.p.c.len; last = t; }
+    }
+    const len = link * loop.detour + climb, up = sum + (loop.rise * link * loop.detour) / 1000;
+    const same = loop.turns.some((x) => Math.cos(x - turn) > 0.8) ? 0.12 : 0;
+    const seen = stops.filter((s) => loop.used.has(s.p.c.idx)).length / stops.length;
+    const miss = Math.abs(len - D) / D;
+    return { seq: stops.map((s) => s.p.c), vias, turn, link, up, miss, start: first ? first.c.bot : find.at,
+      cost: miss * 1.5 + (G === Infinity ? 0 : (0.7 * Math.abs(up - G)) / Math.max(G, 80)) + 0.35 * seen + same };
+  }
+  // denivele atteignable pour cette distance : bornes du curseur
+  function loopRange() {
+    const D = loopM(), P = loopPool(D), ups = [];
+    if (P.length) for (let i = 0; i < 160; i++) { const s = sketch(P, D, Infinity, new Set()); if (s && s.miss < 0.25) ups.push(s.up); }
+    ups.sort((a, b) => a - b);
+    const top = ups.length ? ups[Math.floor(ups.length * 0.85)] : 0;
+    loop.step = top > 1500 ? 100 : top > 400 ? 50 : 10;
+    const low = Math.max(loop.step, Math.floor((loop.rise * D) / 1000 / loop.step) * loop.step);
+    loop.min = low;
+    loop.max = Math.max(low + loop.step, Math.round(top / loop.step) * loop.step);
+    if (loop.gain === null) loop.gain = low + (loop.max - low) * 0.5;
+    loop.gain = clamp(Math.round(loop.gain / loop.step) * loop.step, loop.min, loop.max);
+    return P.length;
+  }
+  // part du trajet qui repasse au meme endroit
+  function repeated(pts) {
+    const cells = new Map(), k = Math.cos((pts[0][1] * Math.PI) / 180), all = pts[pts.length - 1][3] || 1;
+    let twice = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], n = Math.ceil((b[3] - a[3]) / 20) || 1;
+      for (let j = 0; j < n; j++) {
+        const u = (j + 0.5) / n, d = a[3] + (b[3] - a[3]) * u;
+        const x = Math.floor(((a[0] + (b[0] - a[0]) * u) * k * 111320) / 20), y = Math.floor(((a[1] + (b[1] - a[1]) * u) * 111320) / 20);
+        let hit = false;
+        for (let p = -1; p < 2 && !hit; p++) for (let q = -1; q < 2 && !hit; q++) { const was = cells.get(x + p + ":" + (y + q)); hit = was !== undefined && d - was > 150; }
+        if (hit) twice += (b[3] - a[3]) / n; else if (!cells.has(x + ":" + y)) cells.set(x + ":" + y, d);
+      }
+    }
+    return twice / all;
+  }
+  async function makeLoop(signal, progress) {
+    const D = loopM(), G = loop.gain, P = loopPool(D), ban = new Set(), TRIES = 4; // service benevole : on s'arrete des que c'est assez proche
+    let best = null, failed = null;
+    for (let i = 0; i < TRIES && P.length; i++) {
+      let s = null;
+      for (let j = 0; j < 500; j++) { const x = sketch(P, D, G, ban); if (x && (!s || x.cost < s.cost)) s = x; }
+      if (!s) break;
+      let t;
+      try { t = await buildTrip({ start: s.start, seq: s.seq, vias: s.vias, loop: true, how: loop.how }, signal, (p) => progress((i + p) / TRIES)); }
+      catch (e) {
+        if (!(e instanceof RouteError) || e.down) { if (best && e instanceof RouteError) break; if (e.down && !i) continue; throw e; }
+        // depart fixe injoignable : inutile d'insister ; sinon on essaie d'autres cotes
+        failed = e;
+        if (e.start && !area.drawn) throw e;
+        s.seq.forEach((c) => ban.add(c));
+        continue;
+      }
+      const climbM = t.seq.reduce((a, c) => a + c.len, 0), climbUp = t.seq.reduce((a, c) => a + c.gain, 0), linkM = Math.max(1, t.km - climbM);
+      if (!t.dropped.length) {
+        loop.detour = clamp((loop.detour + 2 * (linkM / s.link)) / 3, 1.05, 2.2);
+        loop.rise = clamp((loop.rise + 2 * ((t.up - climbUp) / (linkM / 1000))) / 3, 0, 40);
+      }
+      [...t.dropped, ...t.oneway].forEach((c) => ban.add(c));
+      t.twice = repeated(t.pts);
+      const dKm = Math.abs(t.km - D) / D, dUp = Math.abs(t.up - G) / Math.max(G, 100);
+      t.miss = dKm + 0.6 * dUp + t.twice + (t.oneway.length ? 0.3 : 0);
+      t.turn = s.turn; t.dropped = []; t.vias = null;
+      if (!best || t.miss < best.miss) best = t;
+      if (dKm < 0.12 && dUp < 0.25 && t.twice < 0.2 && !t.oneway.length) break;
+    }
+    if (!best) throw failed || new RouteError("Pas de boucle ici avec ces réglages. Change la distance ou le départ.");
+    best.asked = D;
+    return best;
+  }
+
+  function stopLoop() {
+    loopRun++;
+    if (loopAbort) loopAbort.abort();
+    loopAbort = null;
+    $("l-go").textContent = "Générer une boucle";
+    $("t-again").textContent = "Une autre boucle";
+    $("t-again").classList.remove("off");
+  }
+  async function runLoop() {
+    if (loopAbort || !(find.at || area.drawn)) return;
+    const run = ++loopRun, btn = view === "trip" ? $("t-again") : $("l-go");
+    loopAbort = new AbortController();
+    btn.classList.add("off");
+    btn.textContent = "Je cherche une boucle";
+    let t = null, say = "";
+    try { t = await makeLoop(loopAbort.signal, (p) => { if (run === loopRun) btn.textContent = "Je cherche une boucle, " + Math.round(p * 100) + " %"; }); }
+    catch (e) { say = e instanceof RouteError ? e.message : "Les côtes n'ont pas pu être chargées. Vérifie ta connexion puis réessaie."; }
+    if (run !== loopRun) return;
+    stopLoop();
+    if (view === "loop") drawLoop();
+    if (!t) { showToast(say, true); return; }
+    t.seq.forEach((c) => loop.used.set(c.idx, true));
+    loop.turns = [...loop.turns, t.turn].slice(-4);
+    loop.list = [...loop.list, t].slice(-6);
+    t.back = () => backTo("loop");
+    track("boucle", { cotes: t.seq.length, pratique: HOW[t.how] });
+    showTrip(t);
+  }
+  // un reglage change : les boucles deja vues ne valent plus
+  function freshLoop() { stopLoop(); loop.list = []; loop.turns = []; loop.used.clear(); }
+
+  const loopRing = () => (area.drawn ? [...zone.poly, zone.poly[0]] : circle(find.at, loopM() * 0.25));
+  function newLoop() {
+    freshLoop();
+    loop.gain = null; loop.detour = 1.35; loop.rise = 6;
+    if (!area.drawn || loop.fitTo === zone.poly) return;
+    // nouveau dessin : une distance qui y tient
+    loop.fitTo = zone.poly;
+    const xs = zone.poly.map((p) => p[0]), ys = zone.poly.map((p) => p[1]), a = { lng: Math.min(...xs), lat: Math.min(...ys) };
+    const w = distM(a, { lng: Math.max(...xs), lat: a.lat }), h = distM(a, { lng: a.lng, lat: Math.max(...ys) });
+    if (!zone.drawn.some((s) => s.c.bike)) loop.how = "hiking-mountain";
+    loop.km = Math.max(0, loopKms().filter((k) => k * 1000 <= (w + h) * 2 && k <= (loop.how === "hiking-mountain" ? 15 : 40)).length - 1);
+  }
+  // cotes a portee du depart, chargees une fois pour la plus grande distance demandee
+  async function loadLoop(fit) {
+    const run = ++loopLoad;
+    let failed = false;
+    if (!area.drawn && find.at) {
+      const km = Math.max(4, loopM() * 0.0003);
+      if (loop.rawAt !== find.at || loop.rawKm < km) {
+        $("l-place").textContent = "Chargement des côtes";
+        $("l-go").classList.add("off");
+        const at = find.at;
+        try { const raw = await climbsAround(at, km); if (run !== loopLoad) return; loop.raw = raw; loop.rawAt = at; loop.rawKm = km; }
+        catch (e) { failed = true; }
+        if (run !== loopLoad || view !== "loop") return;
+      }
+    }
+    drawLoop(failed);
+    if (fit && areaKey()) fitPoints(loopRing());
+  }
+  function drawLoop(failed) {
+    const ready = !failed && (find.at || area.drawn), n = ready ? loopRange() : 0, kms = loopKms();
+    $("l-how").innerHTML = chipRow(Object.entries(HOW), loop.how, "how");
+    $("l-taste").innerHTML = tasteChips();
+    $("s-lkm").max = kms.length - 1; $("s-lkm").value = loop.km;
+    $("o-lkm").textContent = "environ " + kms[loop.km] + " km";
+    $("s-lup").min = loop.min || 0; $("s-lup").max = loop.max || 0; $("s-lup").step = loop.step; $("s-lup").value = loop.gain || 0;
+    $("s-lup").disabled = !n;
+    $("o-lup").textContent = n ? "environ " + fr(loop.gain) + " m" : "";
+    $("l-place").textContent = failed ? "Les côtes n'ont pas pu être chargées. Vérifie ta connexion puis réessaie." : !ready ? "D'où pars-tu ? Cherche une ville, active ta position ou dessine une zone." :
+      n ? plural(n) + (area.drawn ? " dans ta zone." : " à portée " + find.where + ".") : "Aucune côte utilisable ici" + (filtered() ? " avec ces filtres." : ". Change le départ ou la pratique.");
+    $("l-go").classList.toggle("off", !n || !!loopAbort);
+    if (view !== "loop") return;
+    setLocal(!ready ? null : area.drawn ? zone.drawn.map((s) => s.c) : loop.raw.map((h) => h.climb));
+    put("area", ready ? [feat("Polygon", [loopRing()])] : []);
+    put("marks", ready && !area.drawn ? [feat("Point", [find.at.lng, find.at.lat], { n: "D" })] : []);
+    put("focus"); put("names");
+  }
+  $("l-go").addEventListener("click", runLoop);
+  $("t-again").addEventListener("click", runLoop);
+  $("t-loops").addEventListener("click", (e) => {
+    const t = loop.list[+e.target.dataset.loop];
+    if (t && t !== trip) { trip = t; drawTrip(); $("t-list").scrollTop = 0; fitPoints(t.pts.map((p) => [p[0], p[1]])); }
+  });
+  $("l-taste").addEventListener("click", (e) => { if (e.target.dataset.taste) { loop.taste = e.target.dataset.taste; freshLoop(); drawLoop(); } });
+  $("l-how").addEventListener("click", (e) => {
+    const k = e.target.dataset.how;
+    if (!k || k === loop.how) return;
+    const km = loopM() / 1000, swap = (k === "hiking-mountain") !== (loop.how === "hiking-mountain");
+    loop.how = k;
+    freshLoop();
+    // a pied, la meme envie se fait sur trois fois moins de distance
+    if (swap) { const want = k === "hiking-mountain" ? km / 3 : km * 3, l = loopKms(); loop.km = l.reduce((a, v, i) => (Math.abs(v - want) < Math.abs(l[a] - want) ? i : a), 0); loop.gain = null; loop.detour = 1.35; loop.rise = 6; }
+    freshLoop();
+    loadLoop(swap);
+  });
+  $("s-lkm").addEventListener("input", (e) => {
+    loop.km = +e.target.value; loop.gain = null;
+    freshLoop();
+    $("o-lkm").textContent = "environ " + loopKms()[loop.km] + " km";
+    clearTimeout(loopTimer);
+    loopTimer = setTimeout(() => { if (view === "loop") loadLoop(true); }, 200);
+  });
+  $("s-lup").addEventListener("input", (e) => { loop.gain = +e.target.value; freshLoop(); $("o-lup").textContent = "environ " + fr(loop.gain) + " m"; });
+
   // --- ma position ---
   // Reste dans le navigateur : sert a dessiner le point bleu, a centrer la carte et a mesurer les distances.
   const locateBtn = $("locate-btn");
@@ -2163,7 +2577,7 @@
     return "Position indisponible pour le moment.";
   }
   function centerOnUser() {
-    if (view === "find") { find.at = { lng: userPos.lng, lat: userPos.lat }; find.where = "de moi"; runFind(true, true); return; }
+    if (TOOLS.includes(view)) { setPlace("me"); return; }
     map.flyTo({ center: [userPos.lng, userPos.lat], zoom: Math.max(map.getZoom(), 12.5), offset: [0, -sheetNow() / 2], duration: 900 });
   }
   function startLocating(opts) {
