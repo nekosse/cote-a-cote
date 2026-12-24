@@ -88,7 +88,7 @@ C'est le calcul utilisé par le site en ligne depuis décembre 2026. Il remplace
 - **Escaliers** : 15 m de dénivelé minimum, sans longueur minimale, volées séparées de
   30 m au plus regroupées, au moins 60 % de la longueur en marches. Le dénivelé vient du nombre de marches (`step_count` × 16,5 cm)
   quand il existe : l'altitude OSM en perd souvent la moitié. Propriété `steps` (0 =
-  nombre inconnu), utilisée par la pastille « Escalier » et la fiche.
+  nombre inconnu), utilisée par la filtre « Escalier » et la fiche.
 
 ```bash
 python3 pipeline/build.py _work_pbf/highways_france.pbf <dossier> --workers 3     # France
@@ -113,7 +113,7 @@ et n'apparaissent qu'au zoom 11 : la sélection de zone aux zooms 9-10 ne les co
 20 % de sa longueur l'est d'après OSM (`sac_scale` au-delà de `hiking`, `mtb:scale` ≥ 3,
 sentier peu visible, escaliers ; `bicycle=yes` l'emporte), ou si c'est un sentier à plus
 de 20 % de moyenne. Ces côtes restent affichées par défaut (course à pied, trail) ; la
-pastille « Cyclables uniquement » les retire, et l'itinéraire Geovelo les ignore.
+filtre « Cyclables » les retire, et l'itinéraire Geovelo les ignore.
 
 **Liens partagés** : après un recalcul, le lien retrouve la côte par nom et longueur,
 sinon par nom au même endroit (40 m), sinon toute côte passant à moins de 25 m du point.
@@ -122,7 +122,7 @@ sinon par nom au même endroit (40 m), sinon toute côte passant à moins de 25 
 
 | Fichier | Rôle |
 |---|---|
-| `interactive_departement.html` | Carte principale (MapLibre GL JS + PMTiles). Survol/clic sur une côte (tap tolérant au doigt), profil altimétrique coloré par pente, revêtement, filtre global par revêtement (pastilles en haut : Asphalte, Pavés, Gravier, Terre, Autre, Non renseigné — appliqué au revêtement principal de la côte), mise en page responsive (listes en bottom sheet sur mobile), bouton « Ma position » (point bleu + cercle de précision ; si la localisation est déjà autorisée pour le site, la carte s'ouvre centrée sur vous, sinon rien n'est demandé avant le clic ; un lien de côte partagé passe avant ; la position reste dans le navigateur et n'est jamais envoyée), sélecteur de fond plan / satellite (orthophotos IGN, libres et sans clé), ****itinéraire Geovelo** depuis la liste de zone (boucle au départ de chez soi qui monte chaque côte du bas vers le haut : étapes = bas et haut de chaque côte, ordre optimisé, lien `geovelo.app/fr/route/?from=…&steps=lon,lat;lon,lat&to=…` ; nécessite les propriétés `bot` / `top` produites par le pipeline, le bouton reste masqué sans elles), lien partageable par côte** (`#c=lat,lon,longueur,D+,nom&bm=sat|plan&f=asphalt,dirt` : le lien reprend aussi le fond de plan et les filtres de revêtement actifs ; le bouton « Partager la côte » de la fiche copie le lien (toast de confirmation), qui rouvre directement la côte ; l'identifiant n'utilise pas l'`idx` interne, qui change à chaque recalcul), sélection d'une zone par rectangle, à la souris ou au doigt (limitée au niveau département pour rester fiable — cf le filtrage tippecanoe ci-dessous). C'est ce fichier qui est copié vers `firebase_deploy/public/index.html` au déploiement. |
+| `interactive_departement.html` | Page unique du site (MapLibre GL JS + PMTiles, sans serveur). **Accueil** : grands classiques à l'échelle de la France, puis les plus grandes côtes visibles à l'écran dès qu'on zoome. **Recherche de lieu** : le texte saisi est envoyé au géocodeur de l'IGN (`data.geopf.fr`). **Trouve-moi une côte** : longueur, pente et distance ; lit directement les tuiles du zoom 10 autour d'un point, sans index séparé ; bornes des curseurs, répartition, raccourcis et réglage de départ (« Spécialité du coin ») viennent des côtes du lieu choisi (les sentiers sans nom, présents seulement au zoom 11, n'y figurent pas). **Fiche** : profil interactif (survol, mesure d'une portion, « Rejouer ») relié à la carte ; le tracé complet est recollé depuis les tuiles du zoom 11. **Entourer une zone** : tracé à main levée à partir du zoom 10, objectif de D+, puis itinéraire Geovelo (bas et haut de chaque côte, `geovelo.app/fr/route/?from=…&steps=lon,lat;lon,lat&to=…`, nécessite `bot` / `top`). **Filtres** : tout est affiché par défaut ; cyclables, escaliers, revêtement principal, avec le nombre de côtes à l'endroit regardé (ceux qui ne donneraient rien sont retirés ou grisés). **Liens partageables** : `#c=lat,lon,longueur,D+,nom&bm=sat\|plan&f=asphalt,dirt&p=bike`, sans l'`idx` interne qui change à chaque calcul. Position et domicile restent dans le navigateur ; le point de départ choisi n'est transmis qu'à Geovelo, à l'ouverture de l'itinéraire. Relief : tuiles Tilezen (AWS), satellite : orthophotos IGN, les deux sans clé. C'est ce fichier qui est copié vers `firebase_deploy/public/index.html` au déploiement. |
 | `range_server.py` | Serveur HTTP statique minimal supportant les requêtes Range, nécessaire pour tester les PMTiles en local (`http.server` standard ne les supporte pas). |
 
 Les fichiers volumineux générés dans ce dossier (`climbs_*.geojson`,

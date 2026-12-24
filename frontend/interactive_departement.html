@@ -1,647 +1,419 @@
 <!doctype html>
-<html>
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Côte à côte</title>
-<meta name="description" content="Toutes les côtes cyclables de France : pente, dénivelé, profil et revêtement.">
+<meta name="description" content="Toutes les côtes de France, à vélo ou à pied : pente, dénivelé, profil et revêtement.">
+<meta name="theme-color" content="#17473a">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
+<link rel="stylesheet" href="https://unpkg.com/@fontsource/barlow@5.0.13/latin-500.css">
+<link rel="stylesheet" href="https://unpkg.com/@fontsource/barlow@5.0.13/latin-600.css">
+<link rel="stylesheet" href="https://unpkg.com/@fontsource/barlow-condensed@5.0.13/latin-700.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js"></script>
+<script src="https://unpkg.com/pbf@3.2.1/dist/pbf.js"></script>
 <style>
-  html, body, #map { height: 100%; margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-  #status {
-    position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
-    background: rgba(255,255,255,0.95); padding: 6px 14px; border-radius: 8px;
-    font-size: 13px; z-index: 9999; box-shadow: 0 2px 8px rgba(0,0,0,.2);
-  }
-  #detail {
-    position: fixed; bottom: 24px; right: 15px; z-index: 9999;
-    width: 260px; padding: 16px 20px; border-radius: 14px;
-    background: rgba(255,255,255,0.96); box-shadow: 0 14px 45px rgba(15,23,42,0.28);
-    border-left: 6px solid transparent;
-    opacity: 0; transform: translateY(14px); pointer-events: none;
-    transition: opacity .18s ease, transform .18s ease;
-  }
-  #detail.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
-  #detail .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-  #detail .name { font-size: 17px; font-weight: 800; }
-  #detail .share {
-    flex: none; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
-    border: 1px solid rgba(15,23,42,0.14); background: #fff; color: #1f2937; border-radius: 8px;
-    padding: 5px 9px; font: inherit; font-size: 12px; font-weight: 600;
-  }
-  #detail .share:hover { background: #f3f4f6; }
-  #detail .share svg { width: 14px; height: 14px; }
-  #detail .share.done { background: #ecfdf5; border-color: #86efac; color: #047857; }
+  :root { --green: #17473a; --ink: #16221d; --muted: #4f5c55; --soft: #eef1ee; --line: #dde3de; --blue: #1f5fd0;
+    --shadow: 0 3px 14px rgba(22,34,29,.18); --sheet: 0px; --safe: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { display: flex; background: #fff; color: var(--ink); font: 500 16px/1.35 Barlow, 'Helvetica Neue', Arial, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; text-align: left; }
+  button:focus-visible, input:focus-visible, a:focus-visible, #prof:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  h1, h2, .big { margin: 0; font: 700 32px/1.05 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .btn { height: 50px; padding: 0 16px; border-radius: 12px; font-weight: 600; background: var(--soft); display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; white-space: nowrap; }
+  .btn.main { background: var(--green); color: #fff; }
+  .btn.line { background: #fff; color: var(--green); border: 2px solid var(--green); }
+  .btn.small { height: 44px; padding: 0 14px; }
+  .btn:hover { filter: brightness(.95); }
+  .btn.main:hover { filter: brightness(1.15); }
+  .btn.off { opacity: .45; pointer-events: none; }
+  .chip { flex: none; height: 44px; padding: 0 13px; border-radius: 12px; font-weight: 600; background: var(--soft); white-space: nowrap; }
+  .chip[aria-pressed=true] { background: var(--green); color: #fff; }
+  .chip small { font-size: 13px; font-weight: 500; opacity: .7; }
+  .chip:disabled { opacity: .35; cursor: default; }
+  .row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
 
-  /* toast de confirmation, centre en bas (au-dessus de la fiche sur telephone) */
-  #toast {
-    position: fixed; left: 50%; bottom: 28px; z-index: 10000; max-width: calc(100vw - 32px);
-    display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px;
-    background: rgba(17,24,39,0.94); color: #fff; font-size: 13.5px; font-weight: 600;
-    box-shadow: 0 8px 28px rgba(0,0,0,.3); pointer-events: none;
-    opacity: 0; transform: translate(-50%, 10px); transition: opacity .18s ease, transform .18s ease;
-  }
+  #side { flex: none; width: 392px; height: 100%; display: flex; flex-direction: column; background: #fff; position: relative; z-index: 5; }
+  #main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+  #mapwrap { position: relative; flex: 1; min-height: 0; background: #e6ebe2; }
+  #map { position: absolute; inset: 0; font: inherit; }
+  .maplibregl-ctrl-attrib { font: 500 11px/1.4 Barlow, sans-serif; }
+
+  /* --- panneau --- */
+  #home { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #home > header { flex: none; padding: 24px 24px 18px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 40px; color: var(--green); }
+  #search { position: relative; }
+  #search label { height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--soft); border-radius: 12px; }
+  #search label:focus-within { box-shadow: 0 0 0 3px var(--blue); }
+  #q { flex: 1; min-width: 0; border: 0; outline: 0 !important; background: none; font: inherit; color: inherit; }
+  #hits { position: absolute; z-index: 9; left: 0; right: 0; top: 56px; max-height: 60vh; overflow-y: auto; padding: 6px; background: #fff; border-radius: 14px; box-shadow: 0 10px 32px rgba(22,34,29,.28); }
+  #hits button { display: flex; width: 100%; min-height: 48px; padding: 6px 10px; align-items: center; justify-content: space-between; gap: 12px; border-radius: 10px; line-height: 1.2; }
+  #hits button:hover { background: var(--soft); }
+  #hits span + span { flex: none; max-width: 45%; font-size: 14px; color: var(--muted); text-align: right; }
+  #hits p { padding: 12px 10px; }
+  #find-form { display: flex; flex-direction: column; gap: 5px; }
+  #find-form .row { margin-bottom: 6px; }
+  #find-form label { display: flex; justify-content: space-between; }
+  #find-form b { font-weight: 600; }
+  #place { font-size: 14px; margin-bottom: 6px; }
+  #place:empty { display: none; }
+  /* repartition des cotes du lieu, alignee sur le curseur (marge = demi-poignee) */
+  .bars { display: flex; align-items: flex-end; justify-content: space-between; height: 22px; padding: 0 3px; margin-bottom: -7px; }
+  .bars i { width: 10px; border-radius: 3px 3px 0 0; background: #c3ccc6; }
+  .bars i.on { background: var(--green); }
+  input[type=range] { width: 100%; height: 26px; margin: 0; accent-color: var(--green); }
+  .list-head { flex: none; padding: 16px 24px 8px; }
+  .list-head h2 { font: 600 16px/1.35 Barlow, sans-serif; }
+  .list-head p { font-size: 14px; }
+  .items { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 16px; }
+  .item { display: flex; width: 100%; min-height: 68px; padding: 8px 12px; align-items: center; gap: 14px; border-radius: 12px; }
+  .item:hover, .item.on, .zrow:hover { background: var(--soft); }
+  .item .txt { flex: 1; min-width: 0; }
+  .item b, .zrow b { display: block; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+  .item small, .zrow small { display: block; font-size: 14px; color: var(--muted); }
+  .item .km { flex: none; font-size: 14px; color: var(--muted); }
+  .mini { flex: none; width: 78px; height: 46px; display: block; }
+  .empty { padding: 8px 12px; }
+
+  #zone { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #zone > header { flex: none; padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; border-bottom: 1px solid var(--line); }
+  #zone > header .row { align-self: stretch; }
+  #zone h2 { font-size: 36px; }
+  #zone > footer { flex: none; padding: 14px 24px 22px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  #z-total { font-weight: 600; font-size: 18px; }
+  .zrow { display: flex; align-items: center; min-height: 62px; border-radius: 12px; padding-right: 8px; }
+  .zrow .pick { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
+  .zrow .pick i { width: 26px; height: 26px; border: 2px solid #7c8a82; border-radius: 50%; color: #fff; font: 600 12px/22px Barlow, sans-serif; text-align: center; }
+  .zrow .pick[aria-pressed=true] i { background: var(--green); border-color: var(--green); }
+  .zrow .open { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 12px; }
+  .zrow .open > span { flex: 1; min-width: 0; }
+  .zrow .mini { width: 64px; height: 38px; }
+  .grab { display: none; }
+
+  /* --- sur la carte --- */
+  #filters { position: absolute; left: 20px; right: 20px; top: 20px; z-index: 3; display: flex; flex-wrap: wrap; gap: 10px; pointer-events: none; }
+  .bar { pointer-events: auto; display: flex; padding: 3px; background: #fff; border-radius: 14px; box-shadow: var(--shadow); max-width: 100%; }
+  .bar .chip { background: transparent; border-radius: 11px; text-align: center; }
+  .bar .chip[aria-pressed=true] { background: var(--green); }
+  #surf-open, #surf-close, #surf h2, #surf .muted, #surf .acts { display: none; }
+  #surf .chips { display: flex; overflow-x: auto; scrollbar-width: none; }
+  #surf.none { display: none; }
+  .fab { position: absolute; z-index: 3; box-shadow: var(--shadow); }
+  #zone-btn { right: 20px; bottom: 40px; height: 54px; }
+  #redraw { right: 20px; bottom: 40px; height: 54px; background: #fff; }
+  #mapctl { position: absolute; z-index: 3; left: 20px; bottom: 24px; display: flex; flex-direction: column; gap: 10px; }
+  .sq { width: 52px; height: 52px; border-radius: 14px; background: #fff; display: grid; place-items: center; box-shadow: var(--shadow); color: var(--blue); }
+  #locate-btn.on { background: var(--blue); color: #fff; }
+  #locate-btn.busy svg { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  #basemap-btn { position: relative; width: 64px; height: 64px; border: 2px solid #fff; border-radius: 14px; overflow: hidden; background: #e5e7eb center / cover no-repeat; box-shadow: var(--shadow); }
+  #basemap-btn .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 0 3px; font-size: 12px; font-weight: 600; color: #fff; text-align: center; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+  #basemap-btn.thumb-plan { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23e6ebe2'/><path d='M0 46 C18 38 30 52 64 40 L64 64 L0 64Z' fill='%23b9d2e4'/><rect x='6' y='6' width='20' height='16' rx='3' fill='%23cfe0c8'/><path d='M0 30 H64 M30 0 V64 M46 0 L18 64' stroke='%23fff' stroke-width='4' fill='none'/><path d='M8 58 C20 40 34 44 44 18' stroke='%23de5c42' stroke-width='4' fill='none' stroke-linecap='round'/></svg>"); }
+  #basemap-btn.thumb-sat { background-image: url("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX=13&TILECOL=4111&TILEROW=2868"); }
+  #back { display: none; }
+  #pad { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #hint { position: absolute; z-index: 5; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 14px 22px; border-radius: 14px; background: var(--green); color: #fff; font-weight: 600; text-align: center; pointer-events: none; white-space: nowrap; box-shadow: var(--shadow); }
+  #toast { position: fixed; z-index: 60; left: 50%; top: 84px; transform: translate(-50%, -12px); max-width: min(440px, calc(100vw - 32px)); padding: 14px 18px; background: var(--ink); color: #fff; border-radius: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; box-shadow: var(--shadow); }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
-  #toast svg { width: 16px; height: 16px; flex: none; color: #4ade80; }
-  #toast.error svg { color: #fbbf24; }
-  #detail .stats { display: flex; gap: 18px; }
-  #detail .stat b { display: block; font-size: 20px; }
-  #detail .stat span { font-size: 10px; color: #6b7280; text-transform: uppercase; }
-  #detail .surface { margin-top: 10px; font-size: 12px; color: #374151; line-height: 1.4; }
-  #detail .surface .label { color: #6b7280; text-transform: uppercase; font-size: 10px; margin-right: 6px; }
-  #detail .profile { margin-top: 14px; }
-  #detail .profile svg { width: 100%; height: 52px; display: block; }
-  #detail .profile-range {
-    display: flex; justify-content: space-between;
-    font-size: 10.5px; color: #9ca3af; margin-top: 2px;
-  }
 
-  #tools { position: fixed; top: 12px; right: 15px; z-index: 9999; display: flex; gap: 8px; }
-  #select-btn {
-    background: rgba(255,255,255,0.95); border: none; border-radius: 8px;
-    padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0,0,0,.2); font-family: inherit; white-space: nowrap;
-  }
-  #select-btn.active { background: #2563eb; color: white; }
+  /* --- fiche --- */
+  #fiche { flex: none; display: flex; background: #fff; position: relative; z-index: 4; }
+  #fiche .id { flex: 0 0 372px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+  #fiche .top { display: flex; gap: 16px; align-items: flex-start; }
+  #fiche .top > div:first-child { flex: 1; min-width: 0; }
+  #f-name { overflow-wrap: anywhere; }
+  #f-where { margin-top: 6px; }
+  .borne { flex: none; width: 92px; border: 2px solid var(--green); border-radius: 40px 40px 6px 6px; overflow: hidden; text-align: center; }
+  .borne .big { background: var(--green); color: #fff; padding: 14px 4px 6px; font-size: 25px; }
+  .borne p { padding: 6px 4px 7px; font-size: 14px; font-weight: 600; line-height: 1.1; }
+  #f-stats { margin: 0; display: flex; gap: 26px; }
+  #f-stats dd { margin: 0; font-size: 28px; white-space: nowrap; }
+  #f-stats dt { font-size: 14px; color: var(--muted); }
+  #fiche .acts { display: flex; gap: 10px; margin-top: auto; }
+  #f-go { flex: 1; }
+  #fiche .graph { flex: 1; min-width: 0; }
+  #fiche .read { display: flex; align-items: center; gap: 10px; padding: 12px 16px 2px; }
+  #f-read { flex: 1; min-width: 0; font-weight: 600; }
+  #f-close { flex: none; width: 44px; padding: 0; }
+  #prof { touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  #prof svg { display: block; width: 100%; height: var(--ph, 236px); font-family: Barlow, 'Helvetica Neue', sans-serif; }
 
-  /* selecteur de fond de plan a la Google Maps : vignette de l'AUTRE vue, en bas a gauche */
-  /* pile de controles en bas a gauche : localisation au-dessus, fond de plan en dessous */
-  #mapctl {
-    position: fixed; left: 15px; bottom: 56px; z-index: 9998;
-    display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
-  }
-  #locate-btn {
-    width: 44px; height: 44px; padding: 0; margin-left: 10px; border: none; border-radius: 50%;
-    background: rgba(255,255,255,0.97); color: #374151; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 2px 8px rgba(0,0,0,.35);
-  }
-  #locate-btn svg { width: 22px; height: 22px; }
-  #locate-btn.on { color: #2563eb; }
-  #locate-btn.busy svg { animation: locate-pulse 1s ease-in-out infinite; }
-  @keyframes locate-pulse { 50% { opacity: .35; } }
-  #basemap-btn {
-    position: relative;
-    width: 64px; height: 64px; padding: 0; border: 2px solid #fff; border-radius: 12px;
-    overflow: hidden; cursor: pointer; background: #e5e7eb center / cover no-repeat;
-    box-shadow: 0 2px 8px rgba(0,0,0,.35); font-family: inherit;
-    transition: transform .12s ease;
-  }
-  #basemap-btn:hover { transform: scale(1.04); }
-  #basemap-btn .cap {
-    position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 0 3px;
-    font-size: 11px; font-weight: 700; color: #fff; text-align: center;
-    background: linear-gradient(transparent, rgba(0,0,0,.6)); text-shadow: 0 1px 2px rgba(0,0,0,.6);
-  }
-  /* vignette "Plan" (affichee quand le satellite est actif) : mini-carte dessinee en SVG */
-  #basemap-btn.thumb-plan {
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23eceff1'/><path d='M0 46 C18 38 30 52 64 40 L64 64 L0 64Z' fill='%23aecbe8'/><rect x='6' y='6' width='20' height='16' rx='3' fill='%23cfe6c8'/><path d='M0 30 H64 M30 0 V64 M46 0 L18 64' stroke='%23fff' stroke-width='4' fill='none'/><path d='M0 18 H64 M12 0 V64' stroke='%23fff' stroke-width='2' fill='none'/><path d='M30 30 H64' stroke='%23f2b04a' stroke-width='3' fill='none'/></svg>");
-  }
-  #basemap-btn.thumb-sat {
-    background-image: url("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX=13&TILECOL=4111&TILEROW=2868");
-  }
-  #select-btn.disabled { opacity: 0.45; cursor: not-allowed; }
-
-  /* filtre global par revetement : barre de pastilles sous le bandeau du haut */
-  #chips {
-    position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
-    z-index: 9999; display: flex; gap: 6px; max-width: calc(100vw - 30px);
-    overflow-x: auto; scrollbar-width: none; padding: 2px 2px 6px;
-  }
-  #chips::-webkit-scrollbar { display: none; }
-  .chip {
-    flex: none; display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 12px; border: 1px solid rgba(15,23,42,0.08); border-radius: 999px;
-    background: rgba(255,255,255,0.96); color: #374151; font: inherit; font-size: 12.5px;
-    font-weight: 600; cursor: pointer; white-space: nowrap;
-    box-shadow: 0 2px 6px rgba(0,0,0,.15); transition: background .12s, color .12s;
-  }
-  .chip:hover { background: #fff; }
-  .chip .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.9); }
-  .chip-sep { flex: none; width: 1px; align-self: stretch; margin: 4px 2px; background: #9ca3af; }
-  .chip.on { background: #2563eb; border-color: #2563eb; color: #fff; }
-  .chip.on:hover { background: #1d4ed8; }
-
-  /* action "Itineraire Geovelo" dans la liste de zone */
-  #panel-actions { padding: 8px 12px; border-bottom: 1px solid rgba(0,0,0,0.06); }
-  #route-btn {
-    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
-    padding: 9px 12px; border: none; border-radius: 10px; cursor: pointer;
-    background: #2563eb; color: #fff; font: inherit; font-size: 13px; font-weight: 700;
-  }
-  #route-btn:hover { background: #1d4ed8; }
-  #route-btn svg { width: 16px; height: 16px; }
-  #route-btn[hidden], #panel-actions[hidden] { display: none; }
-
-  /* fenetre de reglage de l'itineraire */
-  #route-modal {
-    position: fixed; inset: 0; z-index: 10001; display: none;
-    align-items: center; justify-content: center; padding: 16px;
-    background: rgba(15,23,42,0.45);
-  }
+  /* --- fenetre itineraire --- */
+  #route-modal { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(22,34,29,.45); }
   #route-modal.open { display: flex; }
-  #route-modal .card {
-    width: 100%; max-width: 430px; max-height: calc(100vh - 32px); overflow-y: auto;
-    background: #fff; border-radius: 16px; padding: 18px 18px 14px;
-    box-shadow: 0 24px 70px rgba(15,23,42,0.4);
-  }
-  #route-modal .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-  #route-modal h2 { margin: 0; font-size: 17px; }
-  #route-modal .x { border: none; background: none; font-size: 26px; line-height: 1; color: #9ca3af; cursor: pointer; padding: 2px 6px; }
-  #route-modal .lead { margin: 0 0 14px; font-size: 13px; color: #6b7280; line-height: 1.4; }
-  #route-modal .field { margin-bottom: 14px; }
-  #route-modal .label { font-size: 11px; font-weight: 700; color: #6b7280; text-transform: uppercase; margin-bottom: 6px; }
-  #route-modal .seg { display: flex; gap: 6px; flex-wrap: wrap; }
-  #route-modal .seg button {
-    border: 1px solid rgba(15,23,42,0.15); background: #fff; color: #374151; border-radius: 999px;
-    padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
-  }
-  #route-modal .seg button.on { background: #2563eb; border-color: #2563eb; color: #fff; }
-  #route-modal .seg button[disabled] { opacity: .45; cursor: not-allowed; }
-  #route-modal .link { margin-top: 8px; background: none; border: none; padding: 0; color: #2563eb; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-  #route-modal input[type=range] { width: 100%; accent-color: #2563eb; }
-  #route-modal .check { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }
-  #route-modal .check input { width: 18px; height: 18px; accent-color: #2563eb; }
-  #route-summary { margin: 4px 0 14px; padding: 10px 12px; border-radius: 10px; background: #f3f4f6; font-size: 13px; line-height: 1.5; color: #1f2937; }
-  #route-summary b { font-weight: 800; }
-  #route-modal .note { margin: 0 0 12px; font-size: 11.5px; color: #6b7280; line-height: 1.4; }
-  #route-modal .actions { display: flex; gap: 8px; justify-content: flex-end; }
-  #route-modal .actions button, #route-open {
-    border-radius: 10px; padding: 10px 16px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
-    text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
-  }
-  #route-cancel { border: 1px solid rgba(15,23,42,0.15); background: #fff; color: #374151; }
-  #route-open { border: none; background: #2563eb; color: #fff; }
-  #route-open.disabled { background: #9ca3af; pointer-events: none; }
-
-  /* barre "placer mon depart" + repere domicile */
-  #pick-bar {
-    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 10002; display: none;
-    align-items: center; gap: 12px; padding: 9px 12px 9px 16px; border-radius: 999px;
-    background: #111827; color: #fff; font-size: 13.5px; font-weight: 600; box-shadow: 0 8px 28px rgba(0,0,0,.35);
-    max-width: calc(100vw - 24px);
-  }
+  #route-modal .card { width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; background: #fff; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+  #route-modal .seg { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 8px; }
+  #route-pick { color: var(--green); font-weight: 600; text-decoration: underline; min-height: 32px; }
+  #route-modal .check { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+  #route-modal .check input { width: 20px; height: 20px; accent-color: var(--green); }
+  #route-summary { padding: 12px 14px; border-radius: 12px; background: var(--soft); }
+  #route-summary b { font-weight: 600; }
+  #route-modal .note { font-size: 14px; }
+  #route-modal .acts { display: flex; gap: 10px; }
+  #route-open { flex: 1; }
+  #pick-bar { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 55; display: none; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 600; max-width: calc(100vw - 24px); }
   #pick-bar.show { display: flex; }
-  #pick-bar button { border: none; border-radius: 999px; padding: 6px 12px; background: #374151; color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
-  .home-pin {
-    width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 2px solid #2563eb;
-    display: flex; align-items: center; justify-content: center; font-size: 17px; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  #pick-bar button { height: 44px; padding: 0 14px; border-radius: 10px; background: #fff; color: var(--ink); }
+  .home-pin { width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 2px solid var(--green); display: grid; place-items: center; font-size: 17px; box-shadow: var(--shadow); }
+
+  @media (max-width: 1100px) and (min-width: 861px) {
+    #side { width: 340px; }
+    #fiche .id { flex-basis: 320px; }
   }
 
-  #select-rect {
-    position: fixed; z-index: 9998; pointer-events: none;
-    border: 2px dashed #2563eb; background: rgba(37,99,235,0.10);
-    display: none;
-  }
+  /* --- telephone et petite fenetre : la carte occupe tout, les panneaux glissent du bas --- */
+  @media (max-width: 860px) {
+    #main { position: absolute; inset: 0; }
+    #mapwrap { position: absolute; inset: 0; }
+    #side, #fiche { position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: auto; border-radius: 24px 24px 0 0; box-shadow: 0 -4px 24px rgba(22,34,29,.16); padding-bottom: var(--safe); }
+    #side { max-height: 60dvh; }
+    #fiche { z-index: 6; }
+    body.sel #side, body[data-view=draw] #side { visibility: hidden; }
+    .grab { display: block; position: absolute; z-index: 1; top: 0; left: 50%; width: 120px; height: 26px; margin-left: -60px; touch-action: none; }
+    .grab::before { content: ""; position: absolute; top: 9px; left: 40px; width: 40px; height: 4px; border-radius: 2px; background: #c3ccc6; }
+    body.min #side .fold { display: none !important; }
 
-  #select-msg {
-    position: fixed; top: 50px; right: 15px; z-index: 9999;
-    background: rgba(17,24,39,0.92); color: #fff; padding: 7px 12px;
-    border-radius: 8px; font-size: 12px; max-width: 230px; display: none;
-    box-shadow: 0 2px 8px rgba(0,0,0,.2);
-  }
+    #home > header { order: 3; padding: 12px 20px 18px; border: 0; gap: 12px; }
+    #home h1 { display: none; }
+    .list-head { padding: 26px 20px 10px; }
+    body[data-view=home] .list-head h2, body[data-view=find] .list-head h2 { font: 700 30px/1.05 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+    #search { position: fixed; left: 16px; right: 76px; top: calc(16px + env(safe-area-inset-top, 0px)); }
+    #search label { height: 52px; background: #fff; border-radius: 14px; box-shadow: var(--shadow); }
+    #hits { right: -60px; top: 58px; }
+    .home-acts { display: flex; gap: 10px; }
+    .home-acts #find-btn { flex: 1; }
+    /* accueil : cartes a faire defiler */
+    body[data-view=home] #items { flex: none; display: flex; gap: 10px; overflow: auto hidden; padding: 0 20px; scrollbar-width: none; }
+    body[data-view=home] #items::-webkit-scrollbar { display: none; }
+    body[data-view=home] .item { flex: none; width: 212px; height: 158px; padding: 0; flex-direction: column; align-items: stretch; gap: 0; background: var(--soft); border-radius: 16px; overflow: hidden; }
+    body[data-view=home] .item .txt { flex: none; padding: 11px 14px 0; order: -1; }
+    body[data-view=home] .item b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    body[data-view=home] .item .km { display: none; }
+    body[data-view=home] .item .mini { width: 100%; height: 70px; margin-top: auto; }
+    /* recherche sur mesure : reglages au-dessus des resultats */
+    body[data-view=find] #search, body[data-view=find] .home-acts { display: none; }
+    body[data-view=find] #home > header { order: 0; padding: 26px 20px 8px; }
+    body[data-view=find] .list-head { padding: 8px 20px 4px; border-top: 1px solid var(--line); }
+    body[data-view=find] .list-head h2 { font: 600 16px/1.35 Barlow, sans-serif; }
+    body[data-view=find] #side { max-height: 72dvh; height: 72dvh; }
+    body[data-view=zone] #side { height: 60dvh; }
+    body[data-view=find].min #side, body[data-view=zone].min #side { height: auto; }
+    body[data-view=find] #find-title { display: block; }
+    body[data-view=zone] #search { display: none; }
+    #items { padding: 0 8px 16px; }
 
-  #panel {
-    position: fixed; top: 60px; right: 15px; z-index: 9999;
-    width: 260px; max-height: 65vh; display: none; flex-direction: column;
-    background: rgba(255,255,255,0.96); border-radius: 14px;
-    box-shadow: 0 14px 45px rgba(15,23,42,0.28); overflow: hidden;
-  }
-  #panel-header {
-    padding: 12px 16px; border-bottom: 1px solid rgba(0,0,0,0.06);
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  #panel-header .title { font-weight: 700; font-size: 14px; }
-  #panel-header .sub { font-size: 12px; color: #6b7280; margin-top: 2px; }
-  #panel-close { cursor: pointer; color: #9ca3af; font-size: 18px; line-height: 1; }
-  #panel-close:hover { color: #374151; }
-  #panel-list { list-style: none; margin: 0; padding: 6px 0; overflow-y: auto; }
-  #panel-list li {
-    display: flex; align-items: center; gap: 10px; padding: 7px 16px;
-    cursor: pointer; transition: background .12s;
-  }
-  #panel-list li:hover { background: rgba(37,99,235,0.07); }
-  #panel-list .rank {
-    flex: none; width: 20px; height: 20px; border-radius: 50%; color: white;
-    font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center;
-  }
-  #panel-list .name { font-weight: 600; font-size: 12.5px; line-height: 1.25; }
-  #panel-list .stats { color: #6b7280; font-size: 11px; margin-top: 1px; }
-  #panel-empty { padding: 16px; font-size: 12.5px; color: #6b7280; }
+    #zone > header { padding: 26px 20px 12px; gap: 10px; }
+    #zone h2 { font-size: 30px; }
+    #zone > footer { padding: 12px 20px 18px; }
+    #z-close { display: none; }
 
-  /* ecrans tactiles : cibles plus grandes, pas de selection de texte parasite */
-  @media (pointer: coarse) {
-    #select-btn { padding: 12px 16px; font-size: 14px; }
-    #panel-close { font-size: 28px; padding: 4px 8px; margin: -4px -8px -4px 0; }
-    #panel-list li { padding: 12px 16px; }
-    .chip { padding: 9px 14px; font-size: 13.5px; }
-    #panel-list .rank { width: 24px; height: 24px; font-size: 11px; }
-    #panel-list .name { font-size: 14px; }
-    #panel-list .stats { font-size: 12px; }
-  }
+    #filters { left: 16px; right: 16px; top: calc(78px + env(safe-area-inset-top, 0px)); flex-wrap: nowrap; gap: 8px; }
+    #tabs { flex: 1; }
+    #tabs .chip { flex: 1 1 auto; padding: 0 6px; }
+    #surf-open { display: block; flex: none; height: 50px; padding: 0 14px; border-radius: 14px; background: #fff; font-weight: 600; box-shadow: var(--shadow); pointer-events: auto; }
+    body:not([data-view=home]) #filters, body.sel #filters { display: none; }
+    #surf { display: none; }
+    body.filters #mapwrap { z-index: 20; }
+    body.filters #mapctl { display: none; }
+    body.filters #surf { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 16px; padding: 22px 20px calc(24px + var(--safe)); border-radius: 24px 24px 0 0; box-shadow: 0 0 0 100vmax rgba(22,34,29,.45); }
+    #surf h2, #surf .muted { display: block; }
+    #surf .chips { flex-wrap: wrap; gap: 8px; }
+    #surf .chip { background: var(--soft); }
+    #surf .chip[aria-pressed=true] { background: var(--green); }
+    #surf .acts { display: flex; gap: 10px; }
+    #surf-close { display: inline-flex; flex: 1; }
 
-  /* telephone / petite fenetre : panneaux en "bottom sheet", barre du haut compacte */
-  @media (max-width: 640px) {
-    #status {
-      top: 8px; left: 8px; right: 140px; transform: none;
-      font-size: 11.5px; padding: 6px 10px; line-height: 1.3;
-    }
-    #tools { top: 8px; right: 8px; gap: 6px; }
-    #select-btn { padding: 10px 12px; }
-    /* telephone : vignette plus petite, posee AU-DESSUS de la fiche / de la liste de zone
-       (--stack-h = hauteur de cette pile, mise a jour par updateSheetOffset) */
-    #mapctl { left: 8px; bottom: calc(14px + env(safe-area-inset-bottom) + var(--stack-h, 0px)); }
-    #locate-btn { margin-left: 5px; }
+    #zone-btn { display: none; }
+    #redraw { top: calc(16px + env(safe-area-inset-top, 0px)); right: 16px; bottom: auto; height: 52px; }
+    #mapctl { left: 16px; bottom: calc(var(--sheet) + 14px); }
     #basemap-btn { width: 54px; height: 54px; }
-    /* pastilles sur toute la largeur, defilables horizontalement */
-    #chips { top: 70px; left: 0; right: 0; transform: none; max-width: none; padding: 2px 8px 6px; }
-    #select-msg { top: 52px; right: 8px; left: 8px; max-width: none; font-size: 13px; }
-    #detail {
-      left: 8px; right: 8px; width: auto; box-sizing: border-box;
-      padding: 12px 16px;
-    }
-    #detail .name { font-size: 16px; }
-    #detail .head { margin-bottom: 6px; }
-    #detail .profile { margin-top: 8px; }
-    /* liste de la zone : bottom sheet (deux etats : ouverte / repliee sur l'en-tete) */
-    #panel {
-      top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 50vh;
-      border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom);
-      box-shadow: 0 -8px 30px rgba(15,23,42,0.22);
-    }
-    #panel-header { position: relative; padding-top: 20px; cursor: pointer; }
-    #panel-header::before {
-      content: ""; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px;
-      margin-left: -18px; border-radius: 2px; background: #d1d5db;
-    }
-    #panel.collapsed #panel-list, #panel.collapsed #panel-actions { display: none; }
-    /* fenetre de reglage : feuille en bas de l'ecran */
+    body[data-view=draw] #mapctl { display: none; }
+    #locate-btn { position: fixed; right: 16px; top: calc(16px + env(safe-area-inset-top, 0px)); }
+    body:not([data-view=home]) #locate-btn, body.sel #locate-btn { display: none; }
+    body:not([data-view=home]) #back, body.sel #back { display: grid; position: absolute; z-index: 6; left: 16px; top: calc(16px + env(safe-area-inset-top, 0px)); color: var(--ink); }
+    body.sel #redraw { display: none; }
+    #hint { bottom: calc(24px + var(--safe)); left: 16px; right: 16px; transform: none; white-space: normal; padding: 18px; font-size: 18px; }
+    .maplibregl-ctrl-bottom-right { bottom: var(--sheet) !important; }
+
+    #fiche { flex-direction: column; max-height: 78dvh; overflow-y: auto; }
+    #fiche .id { flex: none; padding: 20px 20px 0; display: contents; }
+    #fiche .top { padding: 20px 20px 0; }
+    #f-stats { padding: 12px 20px 0; }
+    #fiche .graph { flex: none; order: 2; }
+    #fiche .read { padding: 10px 20px 2px; }
+    #fiche .acts { order: 3; margin: 0; padding: 10px 20px 20px; }
+    #f-close { display: none; }
+    #toast { top: calc(140px + env(safe-area-inset-top, 0px)); }
     #route-modal { align-items: flex-end; padding: 0; }
-    #route-modal .card { max-width: none; border-radius: 16px 16px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-    #pick-bar { top: 8px; }
-    #panel.collapsed #panel-header { border-bottom: none; }
-    /* la fiche d'une cote se pose juste au-dessus de la feuille */
-    #detail { bottom: calc(var(--sheet-h, 0px) + 8px + env(safe-area-inset-bottom)); }
-    .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { z-index: 1; }
+    #route-modal .card { max-width: none; max-height: 92dvh; border-radius: 24px 24px 0 0; padding-bottom: calc(20px + var(--safe)); }
   }
+  #find-title { display: none; }
+  @media (max-width: 860px) and (max-height: 740px) { #prof { --ph: 190px; } }
+  @media (min-width: 861px) and (max-height: 720px) { #prof { --ph: 190px; } }
+  @media (min-width: 861px) { #presets, #surf .chips { flex-wrap: wrap; } .home-acts { display: grid; } .home-acts .js-zone { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
-<body>
-<div id="status">chargement...</div>
-<div id="tools">
-  <button id="select-btn">&#9635; Selectionner une zone</button>
-</div>
-<div id="chips" role="group" aria-label="Filtrer les côtes"></div>
-<div id="mapctl">
-  <button id="locate-btn" aria-label="Afficher ma position" title="Ma position">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-  </button>
-  <button id="basemap-btn" class="thumb-sat" aria-label="Changer de fond de plan"><span class="cap">Satellite</span></button>
-</div>
-<div id="select-rect"></div>
-<div id="toast" role="status" aria-live="polite"></div>
-<div id="select-msg"></div>
-<div id="panel">
-  <div id="panel-header">
-    <div>
-      <div class="title">Cotes de la zone</div>
-      <div class="sub" id="panel-sub"></div>
+<body data-view="home">
+<aside id="side">
+  <button class="grab" id="grab" aria-label="Replier ou déplier le panneau"></button>
+  <section id="home">
+    <header class="fold">
+      <h1>Côte à côte</h1>
+      <div id="search" role="search">
+        <label>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>
+          <input id="q" type="search" autocomplete="off" aria-label="Chercher une ville, un col ou une rue" placeholder="Une ville, un col, une rue">
+        </label>
+        <div id="hits" hidden></div>
+      </div>
+      <h2 id="find-title">Trouve-moi une côte</h2>
+      <div class="home-acts">
+        <button class="btn main" id="find-btn" aria-expanded="false">Trouve-moi une côte</button>
+        <button class="btn line js-zone"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 16.5C3.500 15.500 2 13 2 10c0-4 4-7 9-7s9 2.800 9 6.500S16.500 16 12 16" stroke-dasharray="3 3.500"></path><circle cx="9.500" cy="16.500" r="2.500"></circle></svg>Entourer</button>
+      </div>
+      <div id="find-form" hidden>
+        <p class="muted" id="place" aria-live="polite"></p>
+        <div class="row" id="presets"></div>
+        <label for="s-len"><span>Longueur</span><b id="o-len"></b></label>
+        <div class="bars" id="b-len" aria-hidden="true" hidden></div>
+        <input id="s-len" type="range" min="0" max="9" step="1">
+        <label for="s-grade"><span>Pente moyenne</span><b id="o-grade"></b></label>
+        <div class="bars" id="b-grade" aria-hidden="true" hidden></div>
+        <input id="s-grade" type="range" min="3" max="20" step="1">
+        <label for="s-km"><span id="l-km"></span><b id="o-km"></b></label>
+        <input id="s-km" type="range" min="1" max="20" step="1">
+        <button class="btn small" id="find-here">Chercher au centre de la carte</button>
+      </div>
+    </header>
+    <div class="list-head"><h2 id="list-title" aria-live="polite">Chargement des côtes</h2><p class="muted" id="list-sub"></p></div>
+    <div class="items fold" id="items"></div>
+  </section>
+  <section id="zone" hidden>
+    <header>
+      <button class="btn small" id="z-close"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4L6.5 11l7 7"></path></svg>Toutes les côtes</button>
+      <h2 id="z-title"></h2>
+      <p class="muted fold" id="z-ask"></p>
+      <div class="row fold" id="z-goals"></div>
+    </header>
+    <div class="items fold" id="z-list"></div>
+    <footer id="z-foot">
+      <p id="z-total" aria-live="polite"></p>
+      <p class="muted fold" id="z-note"></p>
+      <button class="btn main" id="z-go">Enchaîner ces côtes</button>
+    </footer>
+  </section>
+</aside>
+<main id="main">
+  <div id="mapwrap">
+    <div id="map"></div>
+    <svg id="pad" hidden role="img" aria-label="Surface de dessin de la zone"><path id="pad-path" fill="#17473a" fill-opacity=".16" stroke="#17473a" stroke-width="4" stroke-dasharray="1 8" stroke-linecap="round"/></svg>
+    <p id="hint" hidden aria-live="polite"></p>
+    <div id="filters">
+      <div class="bar" id="tabs" role="group" aria-label="Côtes affichées"></div>
+      <button id="surf-open">Filtres</button>
+      <div class="bar" id="surf" role="group" aria-label="Revêtement">
+        <h2>Revêtement</h2>
+        <p class="muted">Sans choix, tout est affiché.</p>
+        <div class="chips" id="chips"></div>
+        <div class="acts"><button class="btn" id="surf-clear">Tout effacer</button><button class="btn main" id="surf-close">Voir les côtes</button></div>
+      </div>
     </div>
-    <span id="panel-close">&times;</span>
+    <button class="sq" id="back" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4L6.5 11l7 7"></path></svg></button>
+    <div id="mapctl">
+      <button class="sq" id="locate-btn" aria-label="Afficher ma position" title="Ma position"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      <button id="basemap-btn" class="thumb-sat" aria-label="Changer de fond de plan"><span class="cap">Satellite</span></button>
+    </div>
+    <button class="btn main fab js-zone" id="zone-btn"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 16.5C3.500 15.500 2 13 2 10c0-4 4-7 9-7s9 2.800 9 6.500S16.500 16 12 16" stroke-dasharray="3 3.500"></path><circle cx="9.500" cy="16.500" r="2.500"></circle></svg>Entourer une zone</button>
+    <button class="btn fab" id="redraw" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 16.5C3.500 15.500 2 13 2 10c0-4 4-7 9-7s9 2.800 9 6.500S16.500 16 12 16" stroke-dasharray="3 3.500"></path><circle cx="9.500" cy="16.500" r="2.500"></circle></svg>Redessiner</button>
   </div>
-  <div id="panel-actions" hidden>
-    <button id="route-btn" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg>
-      Itinéraire Geovelo
-    </button>
-  </div>
-  <ul id="panel-list"></ul>
-</div>
+  <section id="fiche" hidden aria-label="Fiche de la côte">
+    <div class="id">
+      <div class="top"><div><h2 id="f-name"></h2><p class="muted" id="f-where"></p></div>
+        <div class="borne"><div class="big" id="f-grade"></div><p id="f-level"></p></div></div>
+      <dl id="f-stats"></dl>
+      <div class="acts"><button class="btn main" id="f-go">Y aller</button><button class="btn" id="f-share">Partager</button></div>
+    </div>
+    <div class="graph">
+      <div class="read"><p id="f-read"></p>
+        <button class="btn small" id="f-play"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M1 1l12 7-12 7z" fill="currentColor"/></svg>Rejouer</button>
+        <button class="btn small" id="f-close" aria-label="Fermer la fiche"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button></div>
+      <div id="prof" tabindex="0" role="group" aria-label="Profil de la montée. Flèches gauche et droite pour la parcourir."></div>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="route-modal" role="dialog" aria-modal="true" aria-labelledby="route-title">
   <div class="card">
-    <div class="head"><h2 id="route-title">Itinéraire Geovelo</h2><button class="x" id="route-close" aria-label="Fermer">&times;</button></div>
-    <p class="lead">Une boucle qui monte les côtes de la zone, du bas vers le haut, au départ de chez vous. Elle s'ouvre dans Geovelo, qui calcule le trajet.</p>
-    <div class="field">
-      <div class="label">Départ et arrivée</div>
-      <div class="seg">
-        <button type="button" id="route-home">🏠 Chez moi</button>
-        <button type="button" id="route-pos">📍 Ma position</button>
-      </div>
-      <button type="button" class="link" id="route-pick">Définir mon domicile sur la carte</button>
+    <h2 id="route-title">Itinéraire Geovelo</h2>
+    <p class="muted" id="route-lead"></p>
+    <div>
+      <p>Départ</p>
+      <div class="seg"><button type="button" class="chip" id="route-home">Chez moi</button><button type="button" class="chip" id="route-pos">Ma position</button></div>
+      <button type="button" id="route-pick">Placer mon domicile sur la carte</button>
     </div>
-    <div class="field" id="route-count-field">
-      <div class="label">Côtes à enchaîner : <span id="route-count-label"></span></div>
-      <input type="range" id="route-count" min="1" max="1" value="1">
-    </div>
-    <div class="field"><label class="check"><input type="checkbox" id="route-loop" checked> Revenir au point de départ (boucle)</label></div>
-    <div id="route-summary"></div>
-    <p class="note">Les côtes les plus grosses (D+) sont retenues en premier, puis ordonnées pour limiter les allers-retours. Vous pourrez réordonner ou ajuster les étapes dans Geovelo. Un seul point que Geovelo ne sait pas placer sur une route suffit à faire échouer le calcul : si rien ne s'affiche, réduisez le nombre de côtes.</p>
-    <div class="actions">
-      <button type="button" id="route-cancel">Annuler</button>
-      <a id="route-open" href="#" target="_blank" rel="noopener">Ouvrir dans Geovelo ↗</a>
-    </div>
+    <label class="check"><input type="checkbox" id="route-loop" checked> Revenir au point de départ</label>
+    <p id="route-summary"></p>
+    <p class="note muted">Geovelo calcule le trajet et te laisse ajuster les étapes. Si rien ne s'affiche, essaie avec moins de côtes : une seule étape mal placée suffit à bloquer le calcul.</p>
+    <div class="acts"><button type="button" class="btn" id="route-cancel">Annuler</button><a class="btn main" id="route-open" target="_blank" rel="noopener">Ouvrir Geovelo</a></div>
   </div>
 </div>
-<div id="pick-bar" role="status"><span>Touchez la carte pour placer votre domicile</span><button type="button" id="pick-cancel">Annuler</button></div>
-<div id="detail"></div>
-<div id="map"></div>
+<div id="pick-bar" role="status"><span>Touche la carte pour placer ton domicile</span><button type="button" id="pick-cancel">Annuler</button></div>
 <script>
-  const pmProtocol = new pmtiles.Protocol();
-  maplibregl.addProtocol("pmtiles", pmProtocol.tile);
+  const $ = (id) => document.getElementById(id);
   const TILES_URL = "climbs_france_2026-12-24.pmtiles";
-  const climbTiles = new pmtiles.PMTiles(TILES_URL);
-  pmProtocol.add(climbTiles);
+  const SITE_TITLE = "Côte à côte";
+  const INK = "#16221d", GREEN = "#17473a";
+  const FULL_ZOOM = 10; // a partir de la, plus aucune cote nommee n'est masquee dans les tuiles
+  const TILE_MAX = 11;  // zoom maximal des tuiles : tout y est, sentiers sans nom compris
 
-  // Fond de plan : OpenFreeMap (gratuit, sans cle). Les tuiles raster CARTO
-  // gratuites affichent desormais un filigrane "API key required".
-  const map = new maplibregl.Map({
-    container: "map",
-    center: [2.8, 46.4],
-    zoom: 5.7,
-    style: "https://tiles.openfreemap.org/styles/positron",
-  });
+  // --- petits outils ---
+  const fr = (n, d = 0) => n.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const dist = (m) => (m >= 1000 ? fr(m / 1000, 1) + " km" : fr(m) + " m");
+  const plural = (n) => fr(n) + " côte" + (n > 1 ? "s" : "");
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  // Les noms viennent d'OSM, editable par n'importe qui : jamais dans innerHTML tels quels.
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const narrow = () => window.matchMedia("(max-width: 860px)").matches;
+  const parsePoint = (str) => {
+    const [lng, lat] = String(str || "").split(",").map(Number);
+    return Number.isFinite(lng) && Number.isFinite(lat) && str ? { lng, lat } : null;
+  };
+  // distance en metres entre deux points {lng, lat} (projection locale, largement assez precise ici)
+  const distM = (a, b) => Math.hypot((b.lng - a.lng) * Math.cos(((a.lat + b.lat) * Math.PI) / 360), b.lat - a.lat) * 111320;
+  const ll = ([lng, lat]) => ({ lng, lat });
+  const FC = (features = []) => ({ type: "FeatureCollection", features });
+  const feat = (type, coordinates, properties = {}) => ({ type: "Feature", properties, geometry: { type, coordinates } });
+  const linesOf = (g) => (g.type === "MultiLineString" ? g.coordinates : [g.coordinates]);
 
-  // Les couches de cotes s'ajoutent par-dessus le style du fond de plan.
-  // Fond satellite : orthophotos IGN (Geoplateforme), libres et sans cle, France
-  // entiere. Insere sous les etiquettes du fond vectoriel, qui restent visibles.
-  let basemapLayerIds = [];
+  // --- cotes ---
+  // Couleur continue selon la pente (%) : la meme sur la carte et sur les profils.
+  const RAMP = [[0, 246, 211, 190], [5, 240, 163, 122], [8, 222, 92, 66], [12, 170, 36, 66], [20, 84, 28, 78]];
+  function tone(g) {
+    let i = 0;
+    while (i < RAMP.length - 2 && g > RAMP[i + 1][0]) i++;
+    const a = RAMP[i], b = RAMP[i + 1], u = clamp((g - a[0]) / (b[0] - a[0]), 0, 1);
+    return "rgb(" + [1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * u)).join(",") + ")";
+  }
 
-  map.on("style.load", () => {
-    const styleLayers = map.getStyle().layers;
-    basemapLayerIds = styleLayers.filter((l) => l.type !== "symbol").map((l) => l.id);
-    const firstSymbol = styleLayers.find((l) => l.type === "symbol");
-    map.addSource("satellite", {
-      type: "raster",
-      tiles: ["https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0" +
-        "&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg" +
-        "&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}"],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: "© IGN",
-    });
-    map.addLayer({ id: "satellite", type: "raster", source: "satellite", layout: { visibility: "none" } },
-      firstSymbol && firstSymbol.id);
-    let saved = false;
-    try { saved = localStorage.getItem("basemap") === "satellite"; } catch (e) { /* stockage indisponible */ }
-    setSatellite(saved);
-
-    map.addSource("climbs", {
-      type: "vector",
-      url: "pmtiles://" + TILES_URL,
-      promoteId: "idx",
-    });
-    const lineLayout = { "line-cap": "round", "line-join": "round" };
-    map.addLayer({
-      id: "climbs-line",
-      type: "line",
-      source: "climbs",
-      "source-layer": "climbs",
-      layout: lineLayout,
-      paint: {
-        "line-color": ["get", "color"],
-        "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 6, 2.5],
-        "line-opacity": 0.85,
-      },
-    });
-    map.addLayer({
-      id: "climbs-zone",
-      type: "line",
-      source: "climbs",
-      "source-layer": "climbs",
-      layout: lineLayout,
-      filter: ["in", ["get", "idx"], ["literal", []]],
-      paint: { "line-color": ["get", "color"], "line-width": 5, "line-opacity": 1 },
-    });
-    map.addLayer({
-      id: "climbs-halo",
-      type: "line",
-      source: "climbs",
-      "source-layer": "climbs",
-      layout: lineLayout,
-      filter: ["==", ["get", "idx"], -1],
-      paint: { "line-color": ["get", "color"], "line-width": 13, "line-opacity": 0.32 },
-    });
-    addUserLocationLayers();
-  });
-
-  const basemapBtn = document.getElementById("basemap-btn");
-
-  function setSatellite(on, opts) {
-    for (const id of basemapLayerIds) map.setLayoutProperty(id, "visibility", on ? "none" : "visible");
-    map.setLayoutProperty("satellite", "visibility", on ? "visible" : "none");
-    // la vignette montre la vue VERS laquelle on bascule, comme sur Google Maps
-    basemapBtn.classList.toggle("thumb-plan", on);
-    basemapBtn.classList.toggle("thumb-sat", !on);
-    basemapBtn.querySelector(".cap").textContent = on ? "Plan" : "Satellite";
-    basemapBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    // un lien recu ne doit pas ecraser la preference enregistree du destinataire
-    if (!opts || opts.persist !== false) {
-      try { localStorage.setItem("basemap", on ? "satellite" : "plan"); } catch (e) { /* stockage indisponible */ }
+  const known = new Map(); // idx -> cote, pour retrouver ses donnees depuis n'importe quelle couche
+  function climbOf(p) {
+    let c = known.get(p.idx);
+    if (!c) {
+      const ele = String(p.profile || "").split(",").map(Number).filter(Number.isFinite);
+      c = { p, idx: p.idx, name: p.name, len: p.length_m, gain: p.elev_gain_m, grade: p.avg_grade, bike: p.bike !== 0,
+        stairs: "steps" in p, steps: p.steps || 0, ele: ele.length > 1 ? ele : [0, p.elev_gain_m],
+        bot: parsePoint(p.bot), top: parsePoint(p.top), named: !p.name.endsWith("sans nom") };
+      known.set(p.idx, c);
     }
-    if (currentClimb) setUrlForClimb(currentClimb);
-  }
-  basemapBtn.addEventListener("click", () => setSatellite(!basemapBtn.classList.contains("thumb-plan")));
-
-  // --- ma position ---
-  // La position reste dans le navigateur : elle n'est jamais envoyee nulle part, elle
-  // sert uniquement a dessiner le point bleu et a centrer la carte.
-  const locateBtn = document.getElementById("locate-btn");
-  let geoWatchId = null;
-  let userPos = null;
-  const emptyFC = { type: "FeatureCollection", features: [] };
-
-  function addUserLocationLayers() {
-    map.addSource("me", { type: "geojson", data: emptyFC });
-    map.addSource("me-accuracy", { type: "geojson", data: emptyFC });
-    map.addLayer({ id: "me-accuracy-fill", type: "fill", source: "me-accuracy",
-      paint: { "fill-color": "#2563eb", "fill-opacity": 0.12 } });
-    map.addLayer({ id: "me-accuracy-line", type: "line", source: "me-accuracy",
-      paint: { "line-color": "#2563eb", "line-opacity": 0.35, "line-width": 1 } });
-    map.addLayer({ id: "me-dot", type: "circle", source: "me",
-      paint: { "circle-radius": 8, "circle-color": "#2563eb", "circle-stroke-color": "#fff",
-        "circle-stroke-width": 3, "circle-pitch-alignment": "map" } });
-    if (userPos) drawUserPosition();
-  }
-
-  // cercle de precision en metres -> polygone lon/lat
-  function accuracyCircle(lng, lat, meters, steps = 48) {
-    const dLat = meters / 111320;
-    const dLng = meters / (111320 * Math.cos((lat * Math.PI) / 180));
-    const ring = [];
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * 2 * Math.PI;
-      ring.push([lng + dLng * Math.cos(a), lat + dLat * Math.sin(a)]);
-    }
-    return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } };
-  }
-
-  function drawUserPosition() {
-    if (!map.getSource("me") || !userPos) return;
-    map.getSource("me").setData({ type: "FeatureCollection", features: [
-      { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [userPos.lng, userPos.lat] } }] });
-    map.getSource("me-accuracy").setData(userPos.accuracy < 3000
-      ? { type: "FeatureCollection", features: [accuracyCircle(userPos.lng, userPos.lat, userPos.accuracy)] } : emptyFC);
-  }
-
-  function stopLocating() {
-    if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
-    geoWatchId = null;
-    userPos = null;
-    locateBtn.classList.remove("on", "busy");
-    if (map.getSource("me")) { map.getSource("me").setData(emptyFC); map.getSource("me-accuracy").setData(emptyFC); }
-  }
-
-  function geoErrorMessage(err) {
-    // les navigateurs integres a une application (ex : Electron) refusent d'office, sans
-    // jamais proposer d'autorisation : mieux vaut orienter vers un vrai navigateur
-    if (err && err.code === 1) return "Localisation bloquée par ce navigateur. Autorisez-la dans ses réglages, ou ouvrez le site dans Chrome ou Safari.";
-    if (err && err.code === 3) return "Localisation trop longue, réessayez dehors ou avec le GPS activé.";
-    return "Position indisponible pour le moment.";
-  }
-
-  function centerOnUser() {
-    map.flyTo({ center: [userPos.lng, userPos.lat], zoom: Math.max(map.getZoom(), 14), duration: 900 });
-  }
-
-  // Demarre le suivi. opts.center : se centrer sur la premiere position recue
-  // (pas si l'utilisateur a deja deplace la carte lui-meme entre-temps).
-  let userMovedMap = false;
-  map.on("movestart", (e) => { if (e.originalEvent) userMovedMap = true; });
-
-  function startLocating(opts) {
-    if (!navigator.geolocation || geoWatchId !== null) return;
-    locateBtn.classList.add("busy");
-    let first = true;
-    geoWatchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        userPos = { lng: pos.coords.longitude, lat: pos.coords.latitude, accuracy: pos.coords.accuracy };
-        locateBtn.classList.remove("busy");
-        locateBtn.classList.add("on");
-        drawUserPosition();
-        if (first) {
-          first = false;
-          if (opts.center && !(opts.auto && userMovedMap)) centerOnUser();
-        }
-      },
-      (err) => { stopLocating(); if (!opts.auto) showToast(geoErrorMessage(err), "error"); },
-      { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
-    );
-  }
-
-  locateBtn.addEventListener("click", () => {
-    if (!navigator.geolocation) { showToast("Localisation non disponible sur ce navigateur.", "error"); return; }
-    if (geoWatchId !== null && userPos) {
-      // deja suivi : si la carte est deja centree sur moi, on arrete ; sinon on recentre
-      const p = map.project([userPos.lng, userPos.lat]);
-      const c = map.project(map.getCenter());
-      if (Math.hypot(p.x - c.x, p.y - c.y) < 40) { stopLocating(); showToast("Localisation désactivée"); }
-      else centerOnUser();
-      return;
-    }
-    if (geoWatchId !== null) return; // premiere position encore en attente
-    startLocating({ center: true });
-  });
-
-  // A l'ouverture : si la localisation est DEJA autorisee pour ce site, on affiche le point
-  // et on se centre dessus, sans rien demander (aucune fenetre d'autorisation au chargement).
-  // Un lien de cote partage passe avant : on montre alors le point sans quitter la cote.
-  async function autoLocate() {
-    if (!navigator.geolocation || !navigator.permissions) return;
-    try {
-      const perm = await navigator.permissions.query({ name: "geolocation" });
-      if (perm.state === "granted") startLocating({ center: !parseClimbHash(), auto: true });
-    } catch (e) { /* permissions API indisponible : on ne fait rien */ }
-  }
-  map.on("load", autoLocate);
-
-  const statusEl = document.getElementById("status");
-  const detailEl = document.getElementById("detail");
-
-  let currentClimb = null;
-  let hoveredId = null;
-  let selectedId = null;
-
-  map.on("load", () => {
-    openClimbFromHash();
-    const hint = "survolez, cliquez, ou selectionnez une zone";
-    statusEl.textContent = hint;
-    // nombre de cotes lu dans les tuiles elles-memes : toujours celui des donnees affichees
-    climbTiles.getMetadata().then((m) => {
-      const n = m.tilestats.layers.find((l) => l.layer === "climbs").count;
-      statusEl.textContent = n.toLocaleString("fr-FR") + " cotes (France + Corse) - " + hint;
-    }).catch(() => { /* sans compteur */ });
-  });
-
-  window.addEventListener("hashchange", () => { if (parseClimbHash()) openClimbFromHash(); });
-  detailEl.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-share]");
-    if (btn && currentClimb) copyClimbLink(currentClimb, btn);
-  });
-
-  map.on("mousemove", "climbs-line", (e) => {
-    if (!e.features.length) return;
-    map.getCanvas().style.cursor = "pointer";
-    const f = e.features[0];
-    if (hoveredId !== null && hoveredId !== f.id) {
-      map.setFeatureState({ source: "climbs", sourceLayer: "climbs", id: hoveredId }, { hover: false });
-    }
-    hoveredId = f.id;
-    map.setFeatureState({ source: "climbs", sourceLayer: "climbs", id: hoveredId }, { hover: true });
-  });
-
-  map.on("mouseleave", "climbs-line", () => {
-    map.getCanvas().style.cursor = "";
-    if (hoveredId !== null) {
-      map.setFeatureState({ source: "climbs", sourceLayer: "climbs", id: hoveredId }, { hover: false });
-    }
-    hoveredId = null;
-  });
-
-  function lineBounds(geometry) {
-    const lines = geometry.type === "MultiLineString" ? geometry.coordinates : [geometry.coordinates];
-    let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
-    for (const line of lines) {
-      for (const [lng, lat] of line) {
-        if (lng < minLng) minLng = lng;
-        if (lng > maxLng) maxLng = lng;
-        if (lat < minLat) minLat = lat;
-        if (lat > maxLat) maxLat = lat;
-      }
-    }
-    return [[minLng, minLat], [maxLng, maxLat]];
-  }
-
-  const PROFILE_COLORS = ["#37b24d", "#f7b731", "#f2762e", "#e63946"];
-
-  function profileSvg(profileStr, gradesStr, fallbackColor) {
-    const vals = (profileStr || "").split(",").map(Number).filter((v) => !isNaN(v));
-    if (vals.length < 2) return "";
-    const grades = (gradesStr || "").split(",").map(Number);
-    const w = 260, h = 60, pad = 2;
-    const min = Math.min(...vals), max = Math.max(...vals);
-    const range = Math.max(max - min, 1);
-    const pts = vals.map((v, i) => {
-      const x = pad + (i / (vals.length - 1)) * (w - 2 * pad);
-      const y = h - pad - ((v - min) / range) * (h - 2 * pad);
-      return [x, y];
-    });
-    const ptsStr = pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
-    const area = ptsStr + " " + (w - pad) + "," + (h - pad) + " " + pad + "," + (h - pad);
-    let segs = "";
-    for (let i = 0; i < pts.length - 1; i++) {
-      const c = PROFILE_COLORS[grades[i]] ?? fallbackColor;
-      segs += '<line x1="' + pts[i][0].toFixed(1) + '" y1="' + pts[i][1].toFixed(1) +
-        '" x2="' + pts[i + 1][0].toFixed(1) + '" y2="' + pts[i + 1][1].toFixed(1) +
-        '" stroke="' + c + '" stroke-width="2.5" stroke-linecap="round"></line>';
-    }
-    return '<div class="profile">' +
-      '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
-      '<polygon points="' + area + '" fill="#9ca3af" opacity="0.14"></polygon>' + segs +
-      "</svg>" +
-      '<div class="profile-range"><span>' + Math.round(min) + " m</span><span>" + Math.round(max) + " m</span></div>" +
-      "</div>";
+    return c;
   }
 
   // Valeurs OSM du tag surface=* -> libelle francais (valeur inconnue : affichee telle quelle)
@@ -654,309 +426,50 @@
     rock: "Roche", pebblestone: "Galets", mud: "Boue", grass_paver: "Pavés enherbés",
     woodchips: "Copeaux", tartan: "Tartan", clay: "Argile", bricks: "Briques",
   };
-
-  // "asphalt:85,~sett:15" -> "Asphalte 85 % · Pavés (probable) 15 %" (chaine vide : rien d'affiche)
-  function surfaceHtml(str) {
-    if (!str) return "";
-    const single = str.indexOf(",") === -1;
-    const parts = str.split(",").map((part) => {
-      const [rawKey, pct] = part.split(":");
-      const guessed = rawKey.charAt(0) === "~"; // deduit du type de voie, pas renseigne dans OSM
-      const key = guessed ? rawKey.slice(1) : rawKey;
+  // "asphalt:85,~sett:15" -> "Asphalte 85 %, pavés (probable) 15 %" ; "~" = deduit du type de voie
+  function surfaceText(str) {
+    if (!str) return "Revêtement inconnu";
+    const parts = str.split(",");
+    return parts.map((part, i) => {
+      const guessed = part[0] === "~", cut = part.lastIndexOf(":");
+      const key = part.slice(guessed ? 1 : 0, cut), pct = part.slice(cut + 1);
       const label = (SURFACE_FR[key] || key.replace(/_/g, " ")) + (guessed ? " (probable)" : "");
-      return single ? label : label + " " + pct + " %";
-    });
-    return '<div class="surface"><span class="label">revêtement</span>' + parts.join(" · ") + "</div>";
+      return (i ? label.toLowerCase() : label) + (parts.length > 1 ? " " + pct + " %" : "");
+    }).join(", ");
   }
 
-  // Les noms viennent d'OSM, editable par n'importe qui : jamais dans innerHTML tels quels.
-  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-  const SITE_TITLE = "Côte à côte";
-  const SVG_ATTRS = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
-  const COPY_ICON = "<svg " + SVG_ATTRS + '><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
-  const CHECK_ICON = "<svg " + SVG_ATTRS + '><path d="M20 6L9 17l-5-5"/></svg>';
-  const WARN_ICON = "<svg " + SVG_ATTRS + '><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
-
-  // Toast de confirmation. Sur telephone la fiche occupe le bas de l'ecran : on se
-  // pose juste au-dessus d'elle plutot que dessous.
-  const toastEl = document.getElementById("toast");
-  let toastTimer = null;
-  function showToast(text, kind) {
-    toastEl.innerHTML = (kind === "error" ? WARN_ICON : CHECK_ICON) + "<span>" + esc(text) + "</span>";
-    toastEl.classList.toggle("error", kind === "error");
-    const card = detailEl.classList.contains("show") ? detailEl.getBoundingClientRect() : null;
-    toastEl.style.bottom = (card && narrow() ? window.innerHeight - card.top + 12 : 28) + "px";
-    toastEl.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
-  }
-
-  // Identifiant partageable d'une cote : "#c=lat,lon,longueur,D+,nom". L'idx n'est pas
-  // utilisable : il change a chaque recalcul des donnees et casserait les liens deja
-  // partages. Un point de la ligne + nom + longueur + D+ se retrouvent, eux, d'une
-  // version des donnees a l'autre (lat/lon sert a aller sur place, le reste a
-  // reconnaitre LA cote parmi celles du coin).
-  // Etat de la vue joint au lien, pour que le destinataire voie la meme chose :
-  // &bm=sat|plan (fond de plan), &f=asphalt,dirt (pastilles de revetement actives) et
-  // &p=bike (cyclables uniquement).
-  function stateParams() {
-    let q = "&bm=" + (basemapBtn.classList.contains("thumb-plan") ? "sat" : "plan");
-    if (activeSurfaces.size) q += "&f=" + [...activeSurfaces].join(",");
-    if (bikeOnly) q += "&p=bike";
-    return q;
-  }
-
-  function climbHash(f) {
-    const lines = f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [f.geometry.coordinates];
-    const longest = lines.reduce((a, b) => (b.length > a.length ? b : a), lines[0]);
-    const [lng, lat] = longest[Math.floor(longest.length / 2)];
-    const p = f.properties;
-    return "#c=" + lat.toFixed(5) + "," + lng.toFixed(5) + "," + p.length_m + "," + p.elev_gain_m + "," +
-      encodeURIComponent(p.name) + stateParams();
-  }
-
-  function parseClimbHash() {
-    // le nom est encode (encodeURIComponent) : ni "&" ni "," bruts dedans
-    const [main, ...rest] = location.hash.slice(1).split("&");
-    const m = /^c=(-?[\d.]+),(-?[\d.]+),(\d+),(\d+),(.+)$/.exec(main);
-    if (!m) return null;
-    let name;
-    try { name = decodeURIComponent(m[5]); } catch (e) { return null; }
-    const params = Object.fromEntries(rest.map((kv) => kv.split("=")).filter((kv) => kv.length === 2));
-    const validKeys = new Set(SURFACE_CATS.map((c) => c.key));
-    return {
-      lat: +m[1], lng: +m[2], len: +m[3], gain: +m[4], name,
-      bm: params.bm === "sat" ? "sat" : params.bm === "plan" ? "plan" : null,
-      filters: (params.f || "").split(",").filter((k) => validKeys.has(k)),
-      bikeOnly: params.p === "bike",
-    };
-  }
-
-  function setUrlForClimb(f) {
-    try { history.replaceState(null, "", f ? climbHash(f) : location.pathname + location.search); } catch (e) { /* ignore */ }
-    document.title = f ? f.properties.name + " - " + SITE_TITLE : SITE_TITLE;
-  }
-
-  // Retrouve la cote ciblee parmi celles chargees autour du point (filtres ignores).
-  // Les donnees peuvent avoir ete recalculees depuis l'envoi du lien, donc par ordre :
-  // meme nom et longueur proche ; meme nom au meme endroit ; toute cote passant la.
-  function findClimb(t) {
-    const here = map.project([t.lng, t.lat]);
-    const mPerPx = 78271.5 * Math.cos((t.lat * Math.PI) / 180) / 2 ** map.getZoom();
-    const tol = Math.max(40, t.len * 0.1);
-    let best = null, bestScore = Infinity;
-    for (const f of map.querySourceFeatures("climbs", { sourceLayer: "climbs" })) {
-      const p = f.properties, d = distToLinePx(here, f.geometry) * mPerPx;
-      const sameName = p.name === t.name, sameLength = Math.abs(p.length_m - t.len) <= tol;
-      const rank = sameName && sameLength ? 0 : sameName && d <= 40 ? 1 : d <= 25 ? 2 : 3;
-      if (rank < 3 && rank * 1e6 + d < bestScore) { best = f; bestScore = rank * 1e6 + d; }
-    }
-    return best && { climb: best, recomputed: bestScore >= 1e6 };
-  }
-
-  let openingFromHash = false;
-  async function openClimbFromHash() {
-    const t = parseClimbHash();
-    if (!t || openingFromHash) return;
-    openingFromHash = true;
-    // meme vue que l'expediteur : fond de plan et filtres (applique AVANT la cote, car
-    // changer un filtre deselectionne)
-    if (t.bm) setSatellite(t.bm === "sat", { persist: false });
-    const wanted = new Set(t.filters);
-    const same = wanted.size === activeSurfaces.size && [...wanted].every((k) => activeSurfaces.has(k));
-    if (!same || bikeOnly !== t.bikeOnly) {
-      bikeOnly = t.bikeOnly;
-      activeSurfaces.clear();
-      wanted.forEach((k) => activeSurfaces.add(k));
-      applySurfaceFilter();
-    }
-    map.jumpTo({ center: [t.lng, t.lat], zoom: 15 });
-    for (let i = 0; i < 8; i++) {
-      await new Promise((r) => setTimeout(r, 500));
-      if (!map.areTilesLoaded()) await new Promise((r) => map.once("idle", r));
-      const found = findClimb(t);
-      if (!found) continue;
-      // recalculee, la cote peut ne plus passer le filtre du lien (revetement...) : on l'enleve
-      const idx = found.climb.properties.idx;
-      if ((activeSurfaces.size || bikeOnly) && !map.queryRenderedFeatures({ layers: ["climbs-line"] }).some((f) => f.properties.idx === idx)) {
-        activeSurfaces.clear();
-        bikeOnly = false;
-        applySurfaceFilter();
-      }
-      selectClimb(found.climb);
-      if (found.recomputed) showToast("Côte recalculée depuis l'envoi du lien : tracé et chiffres mis à jour");
-      openingFromHash = false;
-      return;
-    }
-    openingFromHash = false;
-    showToast("Cette côte n'existe plus : les données ont été recalculées", "error");
-  }
-
-  // Copie dans le presse-papiers (API moderne, repli execCommand pour les contextes
-  // ou elle est refusee), puis confirme par un toast et sur le bouton lui-meme.
-  async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* repli */ }
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
-    document.body.appendChild(ta);
-    ta.select();
-    let ok = false;
-    try { ok = document.execCommand("copy"); } catch (e) { /* ignore */ }
-    document.body.removeChild(ta);
-    return ok;
-  }
-
-  async function copyClimbLink(f, btn) {
-    const url = location.origin + location.pathname + climbHash(f);
-    if (await copyText(url)) {
-      showToast("Lien copié");
-      if (btn) {
-        btn.classList.add("done");
-        btn.innerHTML = CHECK_ICON + "Copié";
-        setTimeout(() => { btn.classList.remove("done"); btn.innerHTML = COPY_ICON + "Partager la côte"; }, 2000);
-      }
-    } else {
-      window.prompt("Copiez le lien de cette côte :", url);
-    }
-  }
-
-  function selectClimb(f, opts) {
-    opts = opts || {};
-    selectedId = f.id;
-    map.setFilter("climbs-halo", ["==", ["get", "idx"], f.properties.idx]);
-
-    if (!opts.skipFly) {
-      map.fitBounds(lineBounds(f.geometry), {
-        padding: narrow()
-          ? { top: 70, right: 30, bottom: 260, left: 30 }
-          : { top: 60, right: 300, bottom: 180, left: 60 },
-        maxZoom: 16,
-        duration: 800,
-      });
-    }
-
-    const p = f.properties;
-    detailEl.style.borderLeftColor = p.color;
-    detailEl.innerHTML =
-      '<div class="head"><div class="name">' + esc(p.name) + "</div>" +
-      '<button class="share" data-share aria-label="Partager la côte (copie le lien)">' + COPY_ICON + "Partager la côte</button></div>" +
-      '<div class="stats">' +
-      '<div class="stat"><b style="color:' + p.color + '">' + p.avg_grade.toFixed(1) + '%</b><span>pente</span></div>' +
-      '<div class="stat"><b>' + p.length_m + '</b><span>longueur</span></div>' +
-      '<div class="stat"><b>+' + p.elev_gain_m + '</b><span>deniv.</span></div>' +
-      "</div>" +
-      surfaceHtml(p.surface) +
-      ("steps" in p ? '<div class="surface">🪜 Escalier' + (p.steps ? " · " + p.steps + " marches" : " · nombre de marches inconnu, dénivelé estimé") + "</div>"
-        : p.bike === 0 ? '<div class="surface">🥾 À pied uniquement</div>' : "") +
-      profileSvg(p.profile, p.profile_grades, p.color);
-    detailEl.classList.add("show");
-    currentClimb = f;
-    setUrlForClimb(f);
-    // mobile : la fiche prend la place de la liste, qui se replie sur son en-tete
-    if (narrow() && panelEl.style.display === "flex") setPanelCollapsed(true);
-    updateSheetOffset();
-  }
-
-  function clearSelection() {
-    map.setFilter("climbs-halo", ["==", ["get", "idx"], -1]);
-    detailEl.classList.remove("show");
-    selectedId = null;
-    currentClimb = null;
-    setUrlForClimb(null);
-    updateSheetOffset();
-  }
-
-  // Les lignes font 2.5 px : impossible de les viser au doigt. On cherche donc
-  // dans un carre autour du point touche (plus large au tactile) et on garde la
-  // cote la plus proche du point.
-  function distToLinePx(point, geometry) {
-    const lines = geometry.type === "MultiLineString" ? geometry.coordinates : [geometry.coordinates];
-    let best = Infinity;
-    for (const line of lines) {
-      let prev = null;
-      for (const c of line) {
-        const q = map.project(c);
-        if (prev) {
-          const dx = q.x - prev.x, dy = q.y - prev.y;
-          const len2 = dx * dx + dy * dy;
-          let t = len2 ? ((point.x - prev.x) * dx + (point.y - prev.y) * dy) / len2 : 0;
-          t = Math.max(0, Math.min(1, t));
-          best = Math.min(best, Math.hypot(point.x - (prev.x + t * dx), point.y - (prev.y + t * dy)));
-        }
-        prev = q;
-      }
-    }
-    return best;
-  }
-
-  function climbAt(point, touch) {
-    const r = touch ? 22 : 6;
-    const feats = map.queryRenderedFeatures(
-      [[point.x - r, point.y - r], [point.x + r, point.y + r]], { layers: ["climbs-line"] });
-    let best = null, bestD = Infinity;
-    for (const f of feats) {
-      const d = distToLinePx(point, f.geometry);
-      if (d < bestD) { best = f; bestD = d; }
-    }
-    return best;
-  }
-
-  map.on("click", (e) => {
-    if (selecting || picking) return;
-    const f = climbAt(e.point, e.originalEvent && e.originalEvent.pointerType === "touch"
-      || window.matchMedia("(pointer: coarse)").matches);
-    if (f) selectClimb(f); else clearSelection();
-  });
-
-  // --- filtre global par revetement ---
-  // Barre de pastilles : aucune pastille active = pas de filtre ("Tout").
-  // Filtre sur le revetement DOMINANT de la cote (1er de la chaine
-  // "asphalt:85,sett:15"). La selection de zone passe par queryRenderedFeatures
-  // sur la couche filtree : elle ne compte donc que les cotes visibles.
+  // --- filtres ---
+  // Aucun choix = tout est affiche (velo, course, trail). Le revetement est le DOMINANT de la
+  // cote (1er de la chaine "asphalt:85,sett:15").
   const SURFACE_CATS = [
-    { key: "asphalt", label: "Asphalte", color: "#4b5563",
-      values: ["asphalt", "paved", "concrete", "concrete:plates", "concrete:lanes"] },
-    { key: "sett", label: "Pavés", color: "#b45309",
-      values: ["sett", "cobblestone", "paving_stones", "unhewn_cobblestone", "bricks"] },
-    { key: "gravel", label: "Gravier", color: "#a8a29e",
-      values: ["gravel", "fine_gravel", "compacted", "pebblestone"] },
-    { key: "dirt", label: "Terre", color: "#92400e",
-      values: ["unpaved", "dirt", "ground", "earth", "grass", "sand", "mud", "grass_paver", "woodchips", "clay", "rock"] },
+    { key: "asphalt", label: "Asphalte", values: ["asphalt", "paved", "concrete", "concrete:plates", "concrete:lanes"] },
+    { key: "sett", label: "Pavés", values: ["sett", "cobblestone", "paving_stones", "unhewn_cobblestone", "bricks"] },
+    { key: "gravel", label: "Gravier", values: ["gravel", "fine_gravel", "compacted", "pebblestone"] },
+    { key: "dirt", label: "Terre", values: ["unpaved", "dirt", "ground", "earth", "grass", "sand", "mud", "grass_paver", "woodchips", "clay", "rock"] },
     // pas un revetement OSM : toute cote portant `steps`, quel que soit son materiau
-    { key: "steps", label: "Escalier", color: "#0d9488" },
-    { key: "other", label: "Autre", color: "#7c3aed", values: null }, // tout le reste (bois, metal...)
-    { key: "unknown", label: "Non renseigné", color: "#d1d5db", values: [""] },
+    { key: "steps", label: "Escalier" },
+    { key: "other", label: "Autre", values: null }, // tout le reste (bois, metal...)
+    { key: "unknown", label: "Non renseigné", values: [""] },
   ];
-  const chipsEl = document.getElementById("chips");
   const activeSurfaces = new Set();
-  // Par defaut tout est affiche (velo, course, trail) ; bikeOnly retire les sentiers non
-  // cyclables. Propriete `bike` calculee par le pipeline ; absente = cyclable.
-  let bikeOnly = false;
-  const isBike = ["!=", ["get", "bike"], 0];
+  let bikeOnly = false; // propriete `bike` calculee par le pipeline ; absente = cyclable
+  const onlyStairs = () => activeSurfaces.size === 1 && activeSurfaces.has("steps");
+  const filtered = () => bikeOnly || activeSurfaces.size > 0;
 
-  chipsEl.innerHTML =
-    '<button class="chip" data-bike>🚲 Cyclables uniquement</button>' +
-    '<span class="chip-sep"></span>' +
-    '<button class="chip on" data-key="">Tout</button>' +
-    SURFACE_CATS.map((c) =>
-      '<button class="chip" data-key="' + c.key + '"><span class="dot" style="background:' + c.color + '"></span>' + c.label + "</button>").join("");
+  function catOf(c) {
+    if (c.stairs) return "steps";
+    const first = String(c.p.surface || "").split(",")[0].replace(/^~/, "").replace(/:\d+$/, "");
+    const cat = SURFACE_CATS.find((k) => k.values && k.values.includes(first));
+    return cat ? cat.key : "other";
+  }
+  const passes = (c) => (!bikeOnly || c.bike) && (!activeSurfaces.size || activeSurfaces.has(catOf(c)));
 
-  function applySurfaceFilter() {
-    chipsEl.querySelectorAll(".chip").forEach((el) => {
-      const k = el.dataset.key;
-      const on = "bike" in el.dataset ? bikeOnly : k === "" ? activeSurfaces.size === 0 : activeSurfaces.has(k);
-      el.classList.toggle("on", on);
-      el.setAttribute("aria-pressed", on);
-    });
-    if (!map.getLayer("climbs-line")) return;
-
-    let filter = null;
+  // le meme filtre, en expression MapLibre
+  function filterExpr() {
+    const all = ["all"];
+    if (bikeOnly) all.push(["!=", ["get", "bike"], 0]);
     if (activeSurfaces.size) {
-      const s = ["to-string", ["coalesce", ["get", "surface"], ""]];
-      const sep = ["index-of", ":", s];
-      // revetement dominant = 1er jeton ; le "~" de tete (revetement probable) ne compte pas
+      const s = ["to-string", ["coalesce", ["get", "surface"], ""]], sep = ["index-of", ":", s];
       const start = ["case", ["==", ["slice", s, 0, 1], "~"], 1, 0];
       const first = ["slice", s, start, ["case", [">=", sep, 0], sep, ["length", s]]];
       const yes = [], no = [];
@@ -966,271 +479,1217 @@
       if (no.length) expr.push(no, false);
       expr.push(activeSurfaces.has("other"));
       // un escalier n'est que dans "Escalier", pas aussi dans "Asphalte" s'il est en beton
-      filter = ["case", ["has", "steps"], activeSurfaces.has("steps"), expr];
+      all.push(["case", ["has", "steps"], activeSurfaces.has("steps"), expr]);
     }
-    const all = [filter, bikeOnly && isBike].filter(Boolean);
-    map.setFilter("climbs-line", all.length ? ["all", ...all] : null);
-    // la selection / la liste de zone en cours ne correspondent plus a ce qui est affiche
-    clearSelection();
-    document.getElementById("panel-close").click();
+    return all;
   }
 
-  chipsEl.addEventListener("click", (e) => {
-    const chip = e.target.closest(".chip");
-    if (!chip) return;
-    const k = chip.dataset.key;
-    if ("bike" in chip.dataset) {
-      bikeOnly = !bikeOnly;
-      if (bikeOnly) activeSurfaces.delete("steps"); // aucun escalier n'est cyclable
-    }
-    else if (k === "") activeSurfaces.clear();
-    else if (activeSurfaces.has(k)) activeSurfaces.delete(k);
-    else {
-      activeSurfaces.add(k);
-      if (k === "steps") bikeOnly = false;
-    }
+  // Cotes du lieu regarde, sans tenir compte des filtres : null = France entiere, inconnu.
+  let local = null;
+  function setLocal(climbs) { local = climbs; drawFilters(); }
+  function drawFilters() {
+    const count = {};
+    if (local) for (const c of local) if (!bikeOnly || c.bike) { const k = catOf(c); count[k] = (count[k] || 0) + 1; }
+    // un filtre qui ne donnerait rien ici est grise ou retire, sauf s'il est deja actif
+    const none = { all: false, bike: local && !bikeOnly && !local.some((c) => c.bike), stairs: local && !onlyStairs() && !local.some((c) => c.stairs) };
+    const tab = (k, label, on) => '<button class="chip" data-tab="' + k + '" aria-pressed="' + on + '"' + (none[k] ? ' disabled title="Aucune ici"' : "") + ">" + label + "</button>";
+    const tabs = tab("all", "Tout", !bikeOnly && !onlyStairs()) + tab("bike", "Cyclables", bikeOnly) + tab("stairs", "Escaliers", onlyStairs());
+    const chips = SURFACE_CATS.filter((c) => !local || count[c.key] || activeSurfaces.has(c.key)).map((c) =>
+      '<button class="chip" data-key="' + c.key + '" aria-pressed="' + activeSurfaces.has(c.key) + '">' + c.label + (local ? " <small>" + fr(count[c.key] || 0) + "</small>" : "") + "</button>").join("");
+    if ($("tabs").html !== tabs) $("tabs").innerHTML = $("tabs").html = tabs;
+    if ($("chips").html !== chips) $("chips").innerHTML = $("chips").html = chips;
+    $("surf").classList.toggle("none", !chips);
+    $("surf-open").textContent = activeSurfaces.size ? "Filtres (" + activeSurfaces.size + ")" : "Filtres";
+  }
+
+  function applyFilters() {
     if (activeSurfaces.size === SURFACE_CATS.length) activeSurfaces.clear(); // tout coche = pas de filtre
-    applySurfaceFilter();
-  });
-
-  // --- selection de zone (glisser un rectangle) ---
-  // A bas zoom (France entiere), tippecanoe masque une grande partie des cotes
-  // pour respecter les limites de taille des tuiles (cf --drop-densest-as-needed) :
-  // une selection a ce niveau donnerait un classement faux/incomplet. On
-  // n'active donc la selection qu'au zoom ou plus aucune cote n'est masquee (10 : cf
-  // "strategies" dans pmtiles show --metadata), et on plafonne
-  // la taille de la zone dessinee au meme ordre de grandeur.
-  const MIN_SELECT_ZOOM = 10;
-  const MAX_SELECT_KM = 130; // ~ plus grand departement francais (Gironde)
-
-  const selectBtn = document.getElementById("select-btn");
-  const rectEl = document.getElementById("select-rect");
-  const selectMsgEl = document.getElementById("select-msg");
-  const panelEl = document.getElementById("panel");
-  const panelSubEl = document.getElementById("panel-sub");
-  const panelListEl = document.getElementById("panel-list");
-
-  let selecting = false;
-  let dragStart = null;
-  let activePointer = null;
-  let selectMsgTimer = null;
-
-  function flashSelectMsg(text) {
-    selectMsgEl.textContent = text;
-    selectMsgEl.style.display = "block";
-    clearTimeout(selectMsgTimer);
-    selectMsgTimer = setTimeout(() => { selectMsgEl.style.display = "none"; }, 3500);
-  }
-
-  function selectionAllowed() {
-    return map.getZoom() >= MIN_SELECT_ZOOM;
-  }
-
-  function updateSelectBtnState() {
-    const allowed = selectionAllowed();
-    selectBtn.classList.toggle("disabled", !allowed);
-    selectBtn.title = allowed ? "" : "Zoomez un peu plus pour selectionner une zone";
-  }
-
-  const narrow = () => window.matchMedia("(max-width: 640px)").matches;
-  const idleLabel = () => (narrow() ? "⬛ Zone" : "⬛ Selectionner une zone");
-  const activeLabel = () => (narrow() ? "Dessinez..." : "Glissez sur la carte...");
-  selectBtn.textContent = idleLabel();
-
-  function cancelSelecting() {
-    selecting = false;
-    dragStart = null;
-    activePointer = null;
-    rectEl.style.display = "none";
-    selectBtn.classList.remove("active");
-    selectBtn.textContent = idleLabel();
-    map.dragPan.enable();
-    map.getCanvas().style.cursor = "";
-    map.getCanvasContainer().style.touchAction = "";
-  }
-
-  updateSelectBtnState();
-  map.on("zoom", () => {
-    updateSelectBtnState();
-    if (selecting && !selectionAllowed()) {
-      cancelSelecting();
-      flashSelectMsg("Zoom trop faible : selection annulee.");
+    drawFilters();
+    if (map.getLayer("climbs-line")) {
+      map.setFilter("climbs-case", filterExpr());
+      map.setFilter("climbs-line", filterExpr());
+      map.setFilter("climbs-label", ["all", LABEL_FILTER, filterExpr()]);
     }
-  });
-
-  selectBtn.addEventListener("click", () => {
-    if (!selecting && !selectionAllowed()) {
-      flashSelectMsg("Zoomez un peu plus pour selectionner une zone (le filtrage a bas zoom ne montre pas toutes les cotes).");
-      return;
-    }
-    selecting = !selecting;
-    selectBtn.classList.toggle("active", selecting);
-    selectBtn.textContent = selecting ? activeLabel() : idleLabel();
-    map.dragPan[selecting ? "disable" : "enable"]();
-    map.getCanvas().style.cursor = selecting ? "crosshair" : "";
-    // sans ca le navigateur tactile garde le geste pour lui (scroll/zoom) et
-    // envoie pointercancel au lieu de nous laisser dessiner le rectangle
-    map.getCanvasContainer().style.touchAction = selecting ? "none" : "";
-    if (selecting && narrow()) flashSelectMsg("Faites glisser un doigt sur la carte pour dessiner la zone.");
-  });
-
-  function haversineKm(lat1, lon1, lat2, lon2) {
-    const R = 6371;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat / 2) ** 2 +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-    return 2 * R * Math.asin(Math.sqrt(a));
+    if (sel && !passes(sel)) closeClimb();
+    else if (sel) setUrl();
+    if (view === "zone") fillZone(zone.goal);
+    else if (view === "find") runFind();
+    else map.once("idle", refreshHome);
   }
 
-  const canvas = map.getCanvasContainer();
-
-  // Pointer Events : souris, doigt et stylet passent par le meme chemin.
-  canvas.addEventListener("pointerdown", (e) => {
-    if (!selecting || activePointer !== null) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    activePointer = e.pointerId;
-    dragStart = { x: e.clientX, y: e.clientY };
-    rectEl.style.left = e.clientX + "px";
-    rectEl.style.top = e.clientY + "px";
-    rectEl.style.width = "0px";
-    rectEl.style.height = "0px";
-    rectEl.style.display = "block";
+  $("tabs").addEventListener("click", (e) => {
+    const k = e.target.dataset.tab;
+    if (!k) return;
+    bikeOnly = k === "bike";
+    if (k === "stairs") { activeSurfaces.clear(); activeSurfaces.add("steps"); }
+    else activeSurfaces.delete("steps"); // aucun escalier n'est cyclable
+    if (k === "all") activeSurfaces.clear();
+    applyFilters();
   });
-
-  window.addEventListener("pointermove", (e) => {
-    if (!selecting || !dragStart || e.pointerId !== activePointer) return;
-    const x = Math.min(dragStart.x, e.clientX);
-    const y = Math.min(dragStart.y, e.clientY);
-    rectEl.style.left = x + "px";
-    rectEl.style.top = y + "px";
-    rectEl.style.width = Math.abs(e.clientX - dragStart.x) + "px";
-    rectEl.style.height = Math.abs(e.clientY - dragStart.y) + "px";
+  $("chips").addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-key]"), k = chip && chip.dataset.key;
+    if (!k) return;
+    if (activeSurfaces.has(k)) activeSurfaces.delete(k);
+    else { activeSurfaces.add(k); if (k === "steps") bikeOnly = false; }
+    applyFilters();
   });
+  $("surf-open").addEventListener("click", () => document.body.classList.add("filters"));
+  $("surf-close").addEventListener("click", () => document.body.classList.remove("filters"));
+  $("surf-clear").addEventListener("click", () => { activeSurfaces.clear(); applyFilters(); });
 
-  window.addEventListener("pointercancel", (e) => {
-    if (selecting && e.pointerId === activePointer) {
-      cancelSelecting();
-      flashSelectMsg("Selection interrompue, reessayez.");
-    }
-  });
+  // --- tuiles lues directement ---
+  // Sert a chercher des cotes autour d'un point et a reconstituer un trace entier, sans dependre
+  // de ce que la carte affiche.
+  const pmProtocol = new pmtiles.Protocol();
+  maplibregl.addProtocol("pmtiles", pmProtocol.tile);
+  const climbTiles = new pmtiles.PMTiles(TILES_URL);
+  pmProtocol.add(climbTiles);
 
-  window.addEventListener("pointerup", (e) => {
-    if (!selecting || !dragStart || e.pointerId !== activePointer) return;
-    const mapRect = map.getContainer().getBoundingClientRect();
-    const p1 = [dragStart.x - mapRect.left, dragStart.y - mapRect.top];
-    const p2 = [e.clientX - mapRect.left, e.clientY - mapRect.top];
+  const tileXY = (p, z) => {
+    const n = 2 ** z, s = Math.sin((p.lat * Math.PI) / 180);
+    return [Math.floor(((p.lng + 180) / 360) * n), Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n)];
+  };
 
-    // fin du mode selection (usage "one-shot")
-    cancelSelecting();
-
-    if (Math.abs(p2[0] - p1[0]) < 8 || Math.abs(p2[1] - p1[1]) < 8) return;
-
-    const ll1 = map.unproject(p1);
-    const ll2 = map.unproject(p2);
-    const widthKm = haversineKm(ll1.lat, ll1.lng, ll1.lat, ll2.lng);
-    const heightKm = haversineKm(ll1.lat, ll1.lng, ll2.lat, ll1.lng);
-    if (widthKm > MAX_SELECT_KM || heightKm > MAX_SELECT_KM) {
-      flashSelectMsg("Zone trop grande (max ~" + MAX_SELECT_KM + " km, echelle departement). Dessinez une zone plus petite.");
-      return;
-    }
-
-    const feats = map.queryRenderedFeatures([p1, p2], { layers: ["climbs-line"] });
-    const byIdx = new Map();
-    for (const f of feats) byIdx.set(f.properties.idx, f);
-    showZonePanel(Array.from(byIdx.values()));
-  });
-
-  function setPanelCollapsed(collapsed) {
-    panelEl.classList.toggle("collapsed", collapsed);
-    updateSheetOffset();
-  }
-
-  // hauteur occupee par la feuille en bas (mobile) : la fiche d'une cote se
-  // positionne au-dessus via la variable CSS --sheet-h
-  function updateSheetOffset() {
-    const open = narrow() && panelEl.style.display === "flex";
-    const sheetH = open ? panelEl.offsetHeight : 0;
-    document.documentElement.style.setProperty("--sheet-h", sheetH + "px");
-    // pile en bas de l'ecran (mobile) : feuille + fiche de cote (qui se pose au-dessus, 8 px d'ecart)
-    const detailShown = narrow() && detailEl.classList.contains("show");
-    const stackH = sheetH + (detailShown ? detailEl.offsetHeight + 8 : 0);
-    document.documentElement.style.setProperty("--stack-h", narrow() ? stackH + "px" : "0px");
-  }
-
-  // la feuille change de hauteur (contenu, repli, affichage) : on suit tout
-  // avec un ResizeObserver plutot que de penser a rappeler updateSheetOffset
-  new ResizeObserver(updateSheetOffset).observe(panelEl);
-  new ResizeObserver(updateSheetOffset).observe(detailEl);
-  window.addEventListener("resize", updateSheetOffset);
-
-  document.getElementById("panel-header").addEventListener("click", (e) => {
-    if (!narrow() || e.target.id === "panel-close") return;
-    setPanelCollapsed(!panelEl.classList.contains("collapsed"));
-  });
-
-  function showZonePanel(feats) {
-    feats.sort((a, b) => b.properties.elev_gain_m - a.properties.elev_gain_m);
-    const ids = feats.map((f) => f.properties.idx);
-    map.setFilter("climbs-zone", ["in", ["get", "idx"], ["literal", ids]]);
-    map.setPaintProperty("climbs-line", "line-opacity", ids.length
-      ? ["case", ["in", ["get", "idx"], ["literal", ids]], 0.9, 0.12]
-      : 0.85);
-
-    zoneFeats = feats;
-    document.getElementById("panel-actions").hidden = !climbsWithEnds().length;
-    panelEl.style.display = "flex";
-    panelEl.classList.remove("collapsed");
-    updateSheetOffset();
-    if (!feats.length) {
-      panelSubEl.textContent = "0 cote dans cette zone";
-      panelListEl.innerHTML = '<div id="panel-empty">Aucune cote ici. Essayez une zone plus large.</div>';
-      return;
-    }
-    const totalDplus = feats.reduce((s, f) => s + f.properties.elev_gain_m, 0);
-    panelSubEl.textContent = feats.length + " cotes · Σ D+ " + Math.round(totalDplus) + " m";
-    panelListEl.innerHTML = feats.map((f, i) => {
-      const p = f.properties;
-      return '<li data-idx="' + p.idx + '">' +
-        '<span class="rank" style="background:' + p.color + '">' + (i + 1) + "</span>" +
-        '<div><div class="name">' + esc(p.name) + "</div>" +
-        '<div class="stats">' + p.avg_grade.toFixed(1) + "% · " + p.length_m + " m · <b>+" + p.elev_gain_m + " m</b>" + (p.steps ? " · " + p.steps + " marches" : "") + "</div>" +
-        "</div></li>";
-    }).join("");
-    panelListEl.querySelectorAll("li").forEach((li, i) => {
-      li.addEventListener("click", () => selectClimb(feats[i]));
+  // Decodage minimal d'une tuile vectorielle (une seule couche de lignes)
+  function decodeTile(data, z, x, y) {
+    const keys = [], values = [], raw = [], n = 2 ** z;
+    let extent = 4096;
+    const readValue = (tag, _, pbf) => values.push(tag === 1 ? pbf.readString() : tag === 2 ? pbf.readFloat() : tag === 3 ? pbf.readDouble()
+      : tag === 4 ? pbf.readVarint(true) : tag === 5 ? pbf.readVarint() : tag === 6 ? pbf.readSVarint() : pbf.readBoolean());
+    const readFeature = (tag, f, pbf) => {
+      if (tag === 2) f.tags = pbf.readPackedVarint();
+      else if (tag === 4) f.geom = pbf.readPackedVarint();
+    };
+    new Pbf(data).readFields((tag, _, pbf) => {
+      if (tag !== 3) return;
+      pbf.readMessage((t, __, b) => {
+        if (t === 2) raw.push(b.readMessage(readFeature, {}));
+        else if (t === 3) keys.push(b.readString());
+        else if (t === 4) b.readMessage(readValue, null);
+        else if (t === 5) extent = b.readVarint();
+      }, null);
+    }, null);
+    const zig = (v) => (v >> 1) ^ -(v & 1);
+    return raw.map((f) => {
+      const p = {};
+      for (let i = 0; i < f.tags.length; i += 2) p[keys[f.tags[i]]] = values[f.tags[i + 1]];
+      return { climb: climbOf(p), lines() {
+        const out = [];
+        let px = 0, py = 0;
+        for (let i = 0; i < f.geom.length;) {
+          const cmd = f.geom[i] & 7, count = f.geom[i++] >> 3;
+          if (cmd === 7) continue;
+          for (let k = 0; k < count; k++) {
+            px += zig(f.geom[i++]); py += zig(f.geom[i++]);
+            if (cmd === 1) out.push([]);
+            const m = Math.PI * (1 - (2 * (y + py / extent)) / n);
+            out[out.length - 1].push([((x + px / extent) / n) * 360 - 180, (Math.atan(Math.sinh(m)) * 180) / Math.PI]);
+          }
+        }
+        return out;
+      } };
     });
   }
 
+  const tileCache = new Map();
+  function loadTile(z, x, y) {
+    const key = z + "/" + x + "/" + y;
+    let t = tileCache.get(key);
+    if (!t) {
+      t = climbTiles.getZxy(z, x, y).then((r) => (r ? decodeTile(new Uint8Array(r.data), z, x, y) : []));
+      t.catch(() => tileCache.delete(key));
+      tileCache.set(key, t);
+      if (tileCache.size > 48) tileCache.delete(tileCache.keys().next().value);
+    }
+    return t;
+  }
+
+  // toutes les cotes dont le bas est a moins de `km` de `center`
+  async function climbsAround(center, km) {
+    const dLat = km / 111.32, dLng = dLat / Math.cos((center.lat * Math.PI) / 180);
+    const [x0, y0] = tileXY({ lng: center.lng - dLng, lat: center.lat + dLat }, FULL_ZOOM);
+    const [x1, y1] = tileXY({ lng: center.lng + dLng, lat: center.lat - dLat }, FULL_ZOOM);
+    const jobs = [];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(loadTile(FULL_ZOOM, x, y));
+    const out = new Map();
+    for (const feats of await Promise.all(jobs)) for (const f of feats) {
+      const c = f.climb;
+      if (!c.bot) continue;
+      const d = distM(center, c.bot);
+      if (d > km * 1000) continue;
+      if (!out.has(c.idx)) out.set(c.idx, { climb: c, d, parts: [] });
+      out.get(c.idx).parts.push(f);
+    }
+    return [...out.values()];
+  }
+
+  // Trace complet, du bas vers le haut. Une cote est coupee a chaque bord de tuile (avec un
+  // recouvrement) : on suit son extremite de tuile en tuile et on recolle les morceaux.
+  async function traceOf(c) {
+    if (c.line) return c.line;
+    if (!c.bot || !c.top) return null;
+    let line = null, end = c.bot;
+    for (let step = 0; step < 80; step++) {
+      // la suite est le morceau de cette tuile qui passe par l'extremite actuelle et continue apres
+      let best = null;
+      for (const f of await loadTile(TILE_MAX, ...tileXY(end, TILE_MAX))) {
+        if (f.climb.idx !== c.idx) continue;
+        for (const l of f.lines()) {
+          let left = 0;
+          for (let i = l.length - 1; i > 0; i--) {
+            const a = ll(l[i - 1]), b = ll(l[i]), d = nearSegment(end, a, b);
+            if (left + distM(end, b) > 12 && d < 25 && (!best || d < best.d)) best = { d, rest: l.slice(i) };
+            left += distM(a, b);
+          }
+        }
+      }
+      if (!best) break;
+      line = (line || [[c.bot.lng, c.bot.lat]]).concat(best.rest);
+      end = ll(line[line.length - 1]);
+      if (distM(end, c.top) < 20) break;
+    }
+    if (!line) return null;
+    if (distM(ll(line[line.length - 1]), c.top) > 20) line.push([c.top.lng, c.top.lat]);
+    return (c.line = line);
+  }
+
+  function nearSegment(p, a, b) {
+    const k = Math.cos((p.lat * Math.PI) / 180);
+    const ax = (a.lng - p.lng) * k, ay = a.lat - p.lat, dx = (b.lng - a.lng) * k, dy = b.lat - a.lat, l2 = dx * dx + dy * dy;
+    const t = l2 ? clamp(-(ax * dx + ay * dy) / l2, 0, 1) : 0;
+    return Math.hypot(ax + t * dx, ay + t * dy) * 111320;
+  }
+  const nearLines = (p, lines) => {
+    let d = Infinity;
+    for (const l of lines) for (let i = 1; i < l.length; i++) d = Math.min(d, nearSegment(p, ll(l[i - 1]), ll(l[i])));
+    return d;
+  };
+
+  // morceau du trace entre les fractions a et b
+  function cutLine(line, a, b) {
+    const seg = [];
+    let total = 0;
+    for (let i = 1; i < line.length; i++) total += seg[i - 1] = distM(ll(line[i - 1]), ll(line[i]));
+    const out = [], at = (i, u) => [line[i][0] + (line[i + 1][0] - line[i][0]) * u, line[i][1] + (line[i + 1][1] - line[i][1]) * u];
+    let r = 0;
+    for (let i = 0; i < seg.length; i++) {
+      const s = r / total, e = (r + seg[i]) / total, w = e - s || 1;
+      if (e >= a && s <= b) {
+        if (!out.length) out.push(at(i, clamp((a - s) / w, 0, 1)));
+        out.push(at(i, clamp((b - s) / w, 0, 1)));
+      }
+      r += seg[i];
+    }
+    return out;
+  }
+
+  // --- carte ---
+  const map = new maplibregl.Map({
+    container: "map", center: [2.8, 46.4], zoom: 5.2, attributionControl: false,
+    style: "https://tiles.openfreemap.org/styles/positron",
+  });
+  if (narrow()) map.fitBounds([[-4.8, 42.3], [8.2, 51.1]], { padding: { top: 140, bottom: 350, left: 10, right: 10 }, animate: false });
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+
+  const byGrade = ["interpolate", ["linear"], ["coalesce", ["get", "avg_grade"], 0], ...RAMP.flatMap(([g, r, v, b]) => [g, `rgb(${r},${v},${b})`])];
+  const byGain = (small, mid, big) => ["interpolate", ["linear"], ["get", "elev_gain_m"], 20, small, 120, mid, 500, big];
+  const HOVER = ["boolean", ["feature-state", "hover"], false];
+  // les grandes montees ressortent, les petites restent fines et discretes jusqu'a ce qu'on zoome
+  const lineWidth = (extra) => ["interpolate", ["linear"], ["zoom"],
+    5, ["+", extra ? 0.4 : 0, byGain(0.4, 0.8, 1.8)],
+    10, ["+", extra, ["case", HOVER, 6, byGain(0.6, 1.1, 2.4)]],
+    14, ["+", extra, ["case", HOVER, 7, byGain(3, 4, 5.5)]]];
+  const lineFade = (k) => ["interpolate", ["linear"], ["zoom"], 5, byGain(0.25 * k, 0.6 * k, k), 10, byGain(0.3 * k, 0.45 * k, 0.75 * k), 14, k];
+  const LABEL_FILTER = ["all", ["!=", ["slice", ["get", "name"], -8], "sans nom"],
+    [">=", ["get", "elev_gain_m"], ["step", ["zoom"], 90, 13, 40, 14, 0]]];
+
+  let plainLayers = [];
+  let ready = false;
+
+  map.on("style.load", () => {
+    const layers = map.getStyle().layers;
+    const firstSymbol = (layers.find((l) => l.type === "symbol") || {}).id;
+    map.addSource("relief", { type: "raster-dem", encoding: "terrarium", tileSize: 256, maxzoom: 13,
+      tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+      attribution: '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Relief Tilezen</a>' });
+    map.addLayer({ id: "relief", type: "hillshade", source: "relief",
+      paint: { "hillshade-exaggeration": ["interpolate", ["linear"], ["zoom"], 5, 0.25, 10, 0.45, 15, 0.3],
+        "hillshade-shadow-color": "#4a5f54", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#7f9186" } },
+      (layers.find((l) => l.id === "building") || {}).id || firstSymbol);
+    // fond adouci aux couleurs du site, noms de lieux en francais
+    for (const [id, prop, color] of [["background", "background-color", "#eef1ea"], ["landcover_wood", "fill-color", "#d5e2cf"], ["park", "fill-color", "#dbe7d5"], ["water", "fill-color", "#bcd3df"], ["landuse_residential", "fill-color", "#e6e7e0"]])
+      if (map.getLayer(id)) map.setPaintProperty(id, prop, color);
+    for (const l of layers) if (l.type === "symbol" && l.layout && JSON.stringify(l.layout["text-field"] || "").includes("name"))
+      map.setLayoutProperty(l.id, "text-field", ["coalesce", ["get", "name:fr"], ["get", "name"]]);
+    plainLayers = [...layers.filter((l) => l.type !== "symbol").map((l) => l.id), "relief"];
+    // Fond satellite : orthophotos IGN (Geoplateforme), libres et sans cle. Sous les etiquettes du fond.
+    map.addSource("satellite", { type: "raster", tileSize: 256, maxzoom: 19, attribution: "© IGN",
+      tiles: ["https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS" +
+        "&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}"] });
+    map.addLayer({ id: "satellite", type: "raster", source: "satellite", layout: { visibility: "none" } }, firstSymbol);
+    let saved = false;
+    try { saved = localStorage.getItem("basemap") === "satellite"; } catch (e) { /* stockage indisponible */ }
+    setSatellite(saved);
+
+    map.addSource("climbs", { type: "vector", url: "pmtiles://" + TILES_URL, promoteId: "idx" });
+    const round = { "line-cap": "round", "line-join": "round" };
+    const tiles = { source: "climbs", "source-layer": "climbs" };
+    map.addLayer({ id: "climbs-case", type: "line", ...tiles, minzoom: 12, layout: { ...round, "line-sort-key": ["get", "elev_gain_m"] },
+      paint: { "line-color": "#fff", "line-width": lineWidth(2.5), "line-opacity": lineFade(0.8) } });
+    map.addLayer({ id: "climbs-line", type: "line", ...tiles, layout: { ...round, "line-sort-key": ["get", "elev_gain_m"] },
+      paint: { "line-color": byGrade, "line-width": lineWidth(0), "line-opacity": lineFade(1) } });
+
+    for (const id of ["area", "focus", "chosen", "portion", "marks", "names", "cursor", "me", "me-accuracy"])
+      map.addSource(id, { type: "geojson", data: FC(), ...(id === "focus" ? { promoteId: "idx" } : {}) });
+    map.addLayer({ id: "area-fill", type: "fill", source: "area", paint: { "fill-color": GREEN, "fill-opacity": 0.1 } });
+    map.addLayer({ id: "area-line", type: "line", source: "area", layout: round,
+      paint: { "line-color": isSatellite() ? "#fff" : GREEN, "line-width": 3.5, "line-dasharray": [0.1, 2] } });
+    // cotes mises en avant (resultats, zone) puis la cote ouverte
+    const strong = ["boolean", ["get", "on"], false];
+    map.addLayer({ id: "focus-case", type: "line", source: "focus", layout: round,
+      paint: { "line-color": "#fff", "line-width": ["case", ["any", strong, HOVER], 8, 4.5] } });
+    map.addLayer({ id: "focus-line", type: "line", source: "focus", layout: round,
+      paint: { "line-color": byGrade, "line-width": ["case", ["any", strong, HOVER], 4.8, 2.5] } });
+    map.addLayer({ id: "chosen-case", type: "line", source: "chosen", layout: round, paint: { "line-color": "#fff", "line-width": 11 } });
+    map.addLayer({ id: "chosen-line", type: "line", source: "chosen", layout: round, paint: { "line-color": byGrade, "line-width": 7 } });
+    map.addLayer({ id: "portion", type: "line", source: "portion", layout: round, paint: { "line-color": INK, "line-width": 8 } });
+    map.addLayer({ id: "climbs-label", type: "symbol", ...tiles, minzoom: 12.5, filter: LABEL_FILTER,
+      layout: { "symbol-placement": "line", "symbol-spacing": 500, "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"],
+        "text-size": 12.5, "text-offset": [0, -1], "symbol-sort-key": ["-", ["get", "elev_gain_m"]] },
+      paint: { "text-color": INK, "text-halo-color": "#fff", "text-halo-width": 2 } });
+    map.addLayer({ id: "names", type: "symbol", source: "names",
+      layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 13, "text-max-width": 12, "text-padding": 6,
+        "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.7, "text-justify": "auto" },
+      paint: { "text-color": INK, "text-halo-color": "#fff", "text-halo-width": 2 } });
+    map.addLayer({ id: "marks-dot", type: "circle", source: "marks",
+      paint: { "circle-radius": 12, "circle-color": GREEN, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+    map.addLayer({ id: "marks-num", type: "symbol", source: "marks", layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true },
+      paint: { "text-color": "#fff" } });
+    // ma position : reste dans le navigateur
+    map.addLayer({ id: "me-accuracy-fill", type: "fill", source: "me-accuracy", paint: { "fill-color": "#1f5fd0", "fill-opacity": 0.12 } });
+    map.addLayer({ id: "me-dot", type: "circle", source: "me", paint: { "circle-radius": 8, "circle-color": "#1f5fd0", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
+    map.addLayer({ id: "cursor", type: "circle", source: "cursor", paint: { "circle-radius": 8, "circle-color": INK, "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
+    ready = true;
+    drawUserPosition();
+    applyFilters();
+  });
+
+  const put = (id, features) => { if (ready) map.getSource(id).setData(FC(features)); };
+  // Quand une cote, une zone ou une recherche est en cours, le reste s'efface.
+  function dimMap() {
+    if (!ready) return;
+    const k = view === "zone" || view === "find" ? 0.25 : sel ? 0.4 : 1;
+    map.setPaintProperty("climbs-line", "line-opacity", lineFade(k));
+    map.setPaintProperty("climbs-case", "line-opacity", lineFade(k === 1 ? 0.8 : 0));
+    map.setLayoutProperty("climbs-label", "visibility", view === "zone" || view === "find" ? "none" : "visible");
+    const inSel = sel ? "none" : "visible";
+    map.setLayoutProperty("names", "visibility", view === "home" && !sel ? "visible" : "none");
+    for (const id of ["marks-dot", "marks-num"]) map.setLayoutProperty(id, "visibility", inSel);
+    for (const id of ["focus-case", "focus-line"]) map.setPaintProperty(id, "line-opacity", sel ? 0.45 : 1);
+  }
+
+  const basemapBtn = $("basemap-btn");
+  const isSatellite = () => basemapBtn.classList.contains("thumb-plan");
+  function setSatellite(on, opts) {
+    if (!map.getLayer("satellite")) return;
+    for (const id of plainLayers) map.setLayoutProperty(id, "visibility", on ? "none" : "visible");
+    map.setLayoutProperty("satellite", "visibility", on ? "visible" : "none");
+    if (map.getLayer("area-line")) map.setPaintProperty("area-line", "line-color", on ? "#fff" : GREEN);
+    // la vignette montre la vue VERS laquelle on bascule, comme sur Google Maps
+    basemapBtn.classList.toggle("thumb-plan", on);
+    basemapBtn.classList.toggle("thumb-sat", !on);
+    basemapBtn.querySelector(".cap").textContent = on ? "Plan" : "Satellite";
+    // un lien recu ne doit pas ecraser la preference enregistree du destinataire
+    if (!opts || opts.persist !== false) {
+      try { localStorage.setItem("basemap", on ? "satellite" : "plan"); } catch (e) { /* stockage indisponible */ }
+    }
+    if (sel) setUrl();
+  }
+  basemapBtn.addEventListener("click", () => setSatellite(!isSatellite()));
+
+  // cadre utile : sous les boutons du haut, au-dessus du panneau glissant (telephone)
+  const sheetNow = () => (narrow() ? (sel ? $("fiche") : $("side")).offsetHeight : 0);
+  const padding = () => (narrow() ? { top: 84, right: 34, bottom: sheetNow() + 26, left: 34 } : { top: 90, right: 60, bottom: 60, left: 60 });
+  function fitPoints(points, maxZoom = 15.5) {
+    if (!points.length) return;
+    const b = new maplibregl.LngLatBounds();
+    for (const p of points) b.extend(p);
+    map.resize();
+    const pad = padding(), room = map.getContainer().clientHeight - pad.top - pad.bottom;
+    if (room < 80) { pad.top = 20; pad.bottom = Math.max(20, map.getContainer().clientHeight - 140); }
+    map.fitBounds(b, { padding: pad, maxZoom, duration: 700 });
+  }
+
+  let hovered = null;
+  function setHover(idx) {
+    if (!ready || idx === hovered) return;
+    const mark = (id, hover) => {
+      map.setFeatureState({ source: "climbs", sourceLayer: "climbs", id }, { hover });
+      map.setFeatureState({ source: "focus", id }, { hover });
+    };
+    if (hovered !== null) mark(hovered, false);
+    if (idx !== null) mark(idx, true);
+    hovered = idx;
+  }
+
+  // Les lignes sont fines : impossible de les viser au doigt. On cherche autour du point
+  // (plus large au tactile) et on garde la cote la plus proche.
+  function climbAt(point, r) {
+    const feats = map.queryRenderedFeatures([[point.x - r, point.y - r], [point.x + r, point.y + r]], { layers: ["focus-line", "climbs-line"] });
+    let best = null, bestD = Infinity;
+    const at = map.unproject(point);
+    for (const f of feats) {
+      // en zone ou en recherche, les cotes mises en avant passent devant les autres
+      const d = nearLines(at, linesOf(f.geometry)) * (f.source === "focus" ? 0.2 : 1);
+      if (d < bestD) { best = f; bestD = d; }
+    }
+    return best && (known.get(best.properties.idx) || climbOf(best.properties));
+  }
+  map.on("mousemove", (e) => {
+    if (!ready || picking || map.isMoving()) return;
+    const c = climbAt(e.point, 5);
+    map.getCanvas().style.cursor = c ? "pointer" : "";
+    setHover(c ? c.idx : null);
+  });
+  map.on("click", (e) => {
+    if (picking) {
+      saveHome({ lng: e.lngLat.lng, lat: e.lngLat.lat });
+      routeStartKind = "home";
+      stopPicking(true);
+      showToast("Domicile enregistré");
+      return;
+    }
+    if (!ready) return;
+    $("hits").hidden = true;
+    const touch = window.matchMedia("(pointer: coarse)").matches || (e.originalEvent && e.originalEvent.pointerType === "touch");
+    const c = climbAt(e.point, touch ? 22 : 6);
+    if (c) openClimb(c); else if (sel) closeClimb();
+  });
+
+  // --- etats de l'ecran ---
+  let view = "home"; // home | find | draw | zone
+  let sel = null;    // cote ouverte
+  function setView(v) {
+    view = v;
+    document.body.dataset.view = v;
+    document.body.classList.remove("min", "filters");
+    $("home").hidden = v === "zone" || v === "draw";
+    $("zone").hidden = !(v === "zone" || v === "draw");
+    $("find-form").hidden = v !== "find";
+    $("find-btn").setAttribute("aria-expanded", v === "find");
+    $("find-btn").textContent = v === "find" ? "Fermer la recherche sur mesure" : "Trouve-moi une côte";
+    $("zone-btn").hidden = v === "zone" || v === "draw";
+    $("redraw").hidden = v !== "zone";
+    $("hint").hidden = v !== "draw";
+    $("pad").toggleAttribute("hidden", v !== "draw"); // SVG : pas de propriete `hidden`
+    if (v === "home" || v === "draw") { put("focus"); put("names"); put("marks"); put("area"); }
+    dimMap();
+  }
+  function goHome() { if (sel) closeClimb(true); setView("home"); refreshHome(); map.once("idle", refreshHome); map.triggerRepaint(); }
+  $("back").addEventListener("click", () => { if (sel) closeClimb(); else goHome(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (picking) stopPicking(true);
+    else if ($("route-modal").classList.contains("open")) closeRoute();
+    else if (document.body.classList.contains("filters")) document.body.classList.remove("filters");
+    else if (!$("hits").hidden) $("hits").hidden = true;
+    else if (sel) closeClimb();
+    else if (view !== "home") goHome();
+  });
+
+  // hauteur du panneau glissant : les boutons de la carte se posent au-dessus
+  const watchSheet = new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--sheet", (view === "draw" ? 0 : sheetNow()) + "px");
+  });
+  watchSheet.observe($("side"));
+  watchSheet.observe($("fiche"));
+
+  // poignee : un appui ou un glisse replie le panneau (telephone)
+  let grabY = null, grabbed = false;
+  $("grab").addEventListener("pointerdown", (e) => { grabY = e.clientY; grabbed = false; e.currentTarget.setPointerCapture(e.pointerId); });
+  $("grab").addEventListener("pointermove", (e) => {
+    if (grabY === null || Math.abs(e.clientY - grabY) < 24) return;
+    document.body.classList.toggle("min", e.clientY > grabY);
+    grabbed = true; grabY = null;
+  });
+  $("grab").addEventListener("pointercancel", () => { grabY = null; });
+  $("grab").addEventListener("click", () => { grabY = null; if (!grabbed) document.body.classList.toggle("min"); grabbed = false; });
+
+  let toastTimer = null;
+  function showToast(text, long) {
+    $("toast").textContent = text;
+    $("toast").classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").classList.remove("show"), long ? 5000 : 2800);
+  }
+
+  // --- listes ---
+  const elev = (c, t) => { const n = c.ele.length - 1, i = Math.min(n - 1, Math.floor(t * n)), u = t * n - i; return c.ele[i] + (c.ele[i + 1] - c.ele[i]) * u; };
+  const slope = (c, t) => {
+    const w = Math.max(1.5 / (c.ele.length - 1), 60 / c.len), a = clamp(t - w, 0, 1), b = clamp(t + w, 0, 1);
+    return (100 * (elev(c, b) - elev(c, a))) / ((b - a) * c.len);
+  };
+  // courbe lissee sans depassement (cubique monotone)
+  function curve(P) {
+    const n = P.length, m = P.slice(1).map((p, i) => (p[1] - P[i][1]) / (p[0] - P[i][0])), t = [m[0]];
+    for (let i = 1; i < n - 1; i++) t.push(m[i - 1] * m[i] <= 0 ? 0 : (2 * m[i - 1] * m[i]) / (m[i - 1] + m[i]));
+    t.push(m[n - 2]);
+    const f = (v) => v.toFixed(1);
+    let d = "M" + f(P[0][0]) + " " + f(P[0][1]);
+    for (let i = 0; i < n - 1; i++) {
+      const h = (P[i + 1][0] - P[i][0]) / 3;
+      d += "C" + [P[i][0] + h, P[i][1] + t[i] * h, P[i + 1][0] - h, P[i + 1][1] - t[i + 1] * h, P[i + 1][0], P[i + 1][1]].map(f).join(" ");
+    }
+    return d;
+  }
+  const gradient = (c, id, n) => '<defs><linearGradient id="' + id + '">' + Array.from({ length: n + 1 }, (_, i) =>
+    '<stop offset="' + i / n + '" stop-color="' + tone(slope(c, i / n)) + '"/>').join("") + "</linearGradient></defs>";
+  let gradId = 0;
+  function mini(c) {
+    const w = 212, h = 70, N = 20, lo = Math.min(...c.ele), span = Math.max(...c.ele) - lo || 1, id = "m" + ++gradId;
+    const line = curve(Array.from({ length: N + 1 }, (_, i) => [(i / N) * w, h - 10 - ((elev(c, i / N) - lo) / span) * (h - 16)]));
+    return '<svg class="mini" viewBox="0 0 212 70" preserveAspectRatio="none" aria-hidden="true">' + gradient(c, id, 8) +
+      '<path d="' + line + "L" + w + " " + h + "L0 " + h + 'Z" fill="url(#' + id + ')"/></svg>';
+  }
+  const summary = (c) => dist(c.len) + ", +" + fr(c.gain) + " m, " + (c.steps ? fr(c.steps) + " marches" : fr(c.grade, 1) + " %");
+  const itemHtml = (c, km, extra) => '<button class="item" data-idx="' + esc(c.idx) + '">' + mini(c) +
+    '<span class="txt"><b>' + esc(c.name) + "</b><small>" + summary(c) + (extra ? ", " + esc(extra) : "") + "</small></span>" +
+    (km == null ? "" : '<span class="km">à ' + fr(km, 1) + " km</span>") + "</button>";
+
+  // clic et survol communs aux deux listes
+  for (const id of ["items", "z-list"]) {
+    $(id).addEventListener("mouseover", (e) => { const el = e.target.closest("[data-idx]"); setHover(el && !isNaN(+el.dataset.idx) ? +el.dataset.idx : null); });
+    $(id).addEventListener("mouseleave", () => setHover(null));
+  }
+  $("items").addEventListener("click", (e) => {
+    const el = e.target.closest("[data-idx]");
+    if (!el) return;
+    const classic = CLASSICS.find((c) => c.idx === el.dataset.idx);
+    if (classic) openTarget(classic.target); else openClimb(known.get(+el.dataset.idx));
+  });
+
+  // Grandes montees proposees tant que la carte montre toute la France. Retrouvees par leur
+  // position et leur nom, comme un lien partage : survit a un nouveau calcul des donnees.
+  const CLASSICS = [
+    ["Route du Mont-Ventoux", "Mont Ventoux", 20812, 1578, 7.6, 0, 44.1339, 5.2963, [312, 335, 374, 405, 465, 508, 546, 609, 707, 778, 889, 950, 1053, 1122, 1187, 1285, 1353, 1425, 1479, 1544, 1592, 1671, 1728, 1824, 1890]],
+    ["D 918", "Tourmalet", 14481, 1181, 8.2, 0, 42.918, 0.18981, [934, 954, 982, 1006, 1062, 1105, 1157, 1193, 1258, 1302, 1362, 1405, 1467, 1514, 1556, 1629, 1674, 1747, 1786, 1852, 1893, 1958, 2000, 2064, 2114]],
+    ["Route du Col d'Izoard", "Hautes-Alpes", 13863, 956, 6.8, 0, 44.83365, 6.72302, [1420, 1440, 1497, 1529, 1545, 1561, 1589, 1612, 1655, 1689, 1738, 1757, 1810, 1850, 1885, 1953, 1988, 2047, 2081, 2142, 2175, 2234, 2272, 2325, 2360]],
+    ["Route du Grand Colombier", "Ain", 13033, 1021, 7.8, 0, 45.86242, 5.79066, [248, 281, 340, 377, 448, 486, 532, 564, 628, 670, 743, 795, 839, 857, 866, 876, 908, 972, 1008, 1073, 1118, 1194, 1203, 1247, 1268]],
+    ["Rue Foyatier", "Montmartre", 136, 43, 31.9, 263, 48.88567, 2.34236, [82, 86, 87, 90, 93, 96, 98, 101, 103, 104, 107, 109, 112, 114, 117, 118, 118, 120, 123, 126]],
+    ["Rue du Ballon d'Alsace", "Vosges", 9012, 621, 6.9, 0, 47.83677, 6.82685, [552, 567, 600, 620, 653, 672, 705, 726, 758, 778, 810, 831, 859, 880, 903, 937, 958, 994, 1017, 1047, 1068, 1098, 1120, 1153, 1173]],
+    ["Route du Puy Mary", "Cantal", 5441, 439, 8.1, 0, 45.10845, 2.66444, [1148, 1160, 1165, 1184, 1194, 1206, 1219, 1230, 1246, 1255, 1265, 1275, 1286, 1303, 1314, 1326, 1354, 1395, 1422, 1448, 1473, 1499, 1540, 1565, 1587]],
+    ["Route du Faron", "Toulon", 4511, 380, 8.4, 0, 43.14487, 5.92556, [13, 26, 42, 65, 74, 90, 105, 122, 137, 145, 165, 185, 205, 216, 234, 250, 261, 280, 300, 313, 331, 340, 359, 380, 394]],
+  ].map(([name, where, len, gain, grade, steps, lat, lng, ele], i) => ({
+    idx: "k" + i, name, where, len, gain, grade, steps, ele, target: { lat, lng, len, gain, name } }));
+  let totalClimbs = "";
+  climbTiles.getMetadata().then((m) => {
+    // nombre lu dans les tuiles elles-memes : toujours celui des donnees affichees
+    totalClimbs = plural(m.tilestats.layers.find((l) => l.layer === "climbs").count) + " en France. ";
+    if (view === "home") refreshHome();
+  }).catch(() => { /* sans compteur */ });
+
+  let inView = [];
+  function refreshHome() {
+    if (!ready || view !== "home") return;
+    const box = map.getContainer(), h = box.clientHeight - sheetNow();
+    if (map.getZoom() < FULL_ZOOM - 0.5) {
+      inView = [];
+      setLocal(null);
+      put("focus"); put("names");
+      $("list-title").textContent = "Les grands classiques";
+      $("list-sub").textContent = totalClimbs + "Cherche un lieu ou zoome pour voir celles du coin.";
+      $("items").innerHTML = CLASSICS.map((c) => itemHtml(c, null, c.where)).join("");
+      return;
+    }
+    const seen = new Map(), shapes = new Map();
+    for (const f of map.queryRenderedFeatures([[0, 0], [box.clientWidth, Math.max(80, h)]], { layers: ["climbs-line"] })) {
+      const id = f.properties.idx;
+      if (!seen.has(id)) { seen.set(id, climbOf(f.properties)); shapes.set(id, []); }
+      shapes.get(id).push(f);
+    }
+    // toutes les cotes du cadre, filtrees ou non, pour savoir quels filtres ont un sens ici
+    const nw = map.unproject([0, 0]), se = map.unproject([box.clientWidth, Math.max(80, h)]), here = new Map(seen);
+    const inBox = (p) => p && p.lng >= nw.lng && p.lng <= se.lng && p.lat <= nw.lat && p.lat >= se.lat;
+    for (const f of map.querySourceFeatures("climbs", { sourceLayer: "climbs" })) {
+      if (here.has(f.properties.idx)) continue;
+      const c = climbOf(f.properties);
+      if (inBox(c.bot) || inBox(c.top)) here.set(c.idx, c);
+    }
+    setLocal([...here.values()]);
+    inView = [...seen.values()].sort((a, b) => b.named - a.named || b.gain - a.gain);
+    // une seule entree par nom dans le haut de la liste, et le plus grand escalier en bonne place
+    const names = new Set(), first = [], rest = [];
+    for (const c of inView) (names.has(c.name) ? rest : (names.add(c.name), first)).push(c);
+    const stair = first.findIndex((c) => c.stairs);
+    if (stair > 2 && !filtered()) first.splice(2, 0, ...first.splice(stair, 1));
+    const list = first.concat(rest).slice(0, 40);
+    $("list-title").textContent = list.length ? "À grimper par ici" : "Rien à grimper ici";
+    $("list-sub").textContent = list.length ? plural(inView.length) + " à l'écran, les plus grandes d'abord" : filtered() ? "Change les filtres ou déplace la carte." : "Déplace la carte ou dézoome un peu.";
+    $("items").innerHTML = list.map((c) => itemHtml(c, userPos && c.bot ? distM(userPos, c.bot) / 1000 : null)).join("");
+    // les premieres de la liste ressortent sur la carte, avec leur nom
+    const stars = list.filter((c) => c.named).slice(0, narrow() ? 7 : 12).map((c) => ({ c, lines: shapes.get(c.idx).flatMap((f) => linesOf(f.geometry)) }));
+    put("focus", stars.map(({ c, lines }) => feat("MultiLineString", lines, { idx: c.idx, avg_grade: c.grade, on: true })));
+    put("names", stars.map(({ c, lines }) => { const l = lines.reduce((a, b) => (b.length > a.length ? b : a)); return feat("Point", l[l.length >> 1], { name: c.name }); }));
+    markRow();
+  }
+  // des que les cotes sont chargees, sans attendre le relief et le reste du fond ; puis une
+  // derniere fois quand tout est pose
+  let homeTimer = null;
+  map.on("moveend", () => {
+    clearTimeout(homeTimer);
+    if (view !== "home" || sel) return;
+    const early = () => { if (map.isMoving()) return; if (map.isSourceLoaded("climbs")) refreshHome(); else homeTimer = setTimeout(early, 150); };
+    homeTimer = setTimeout(early, 150);
+    map.once("idle", refreshHome);
+  });
+  const markRow = () => document.querySelectorAll("#items [data-idx]").forEach((el) => el.classList.toggle("on", !!sel && el.dataset.idx === String(sel.idx)));
+
+  // --- recherche de lieu (Geoplateforme IGN, sans cle) ---
+  let searchTimer = null, searchAbort = null;
+  async function search() {
+    const q = $("q").value.trim(), hits = $("hits");
+    if (searchAbort) searchAbort.abort();
+    if (q.length < 3) { hits.hidden = true; return; }
+    const low = q.toLowerCase();
+    const local = inView.filter((c) => c.name.toLowerCase().includes(low)).slice(0, 3);
+    const abort = (searchAbort = new AbortController());
+    let places = [], failed = false;
+    try {
+      const r = await fetch("https://data.geopf.fr/geocodage/search?index=address,poi&limit=6&q=" + encodeURIComponent(q.slice(0, 180)), { signal: abort.signal });
+      if (!r.ok) throw new Error(r.status);
+      places = (await r.json()).features.map((f) => {
+        const p = f.properties, one = (v) => (Array.isArray(v) ? v[0] : v) || "";
+        const name = one(p.name) || p.label || "", city = one(p.city), code = one(p.postcode);
+        const town = p.type === "municipality" || (p.category || []).includes("commune");
+        return { name, sub: (town || city === name ? "" : city + " ") + code, center: f.geometry.coordinates, zoom: town ? 12.5 : 14 };
+      });
+    } catch (e) { if (e.name === "AbortError") return; failed = true; }
+    if (abort.signal.aborted) return;
+    const keys = new Set();
+    places = places.filter((p) => { const k = (p.name + p.sub).toLowerCase(); return p.name && !keys.has(k) && keys.add(k); }).slice(0, 5);
+    hits.innerHTML = local.map((c) => '<button data-idx="' + esc(c.idx) + '"><span>' + esc(c.name) + "</span><span>" + summary(c) + "</span></button>").join("") +
+      places.map((p, i) => '<button data-place="' + i + '"><span>' + esc(p.name) + "</span><span>" + esc(p.sub) + "</span></button>").join("") ||
+      "<p>" + (failed ? "La recherche de lieux ne répond pas pour le moment." : "Aucun lieu à ce nom.") + "</p>";
+    hits.places = places;
+    hits.hidden = false;
+  }
+  $("q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(search, 300); });
+  $("q").addEventListener("focus", () => { if ($("hits").childElementCount && $("q").value.trim().length > 2) $("hits").hidden = false; });
+  $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = !$("hits").hidden && $("hits").querySelector("button"); if (b) b.click(); } });
+  $("hits").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    $("hits").hidden = true;
+    $("q").blur();
+    if (b.dataset.idx) { openClimb(known.get(+b.dataset.idx)); return; }
+    const p = $("hits").places[+b.dataset.place];
+    $("q").value = p.name;
+    if (sel) closeClimb(true);
+    lastPlace = { at: { lng: p.center[0], lat: p.center[1] }, name: p.name };
+    if (view === "find") { find.at = lastPlace.at; find.where = "de " + p.name; runFind(true, true); return; }
+    if (view !== "home") setView("home");
+    map.flyTo({ center: p.center, zoom: p.zoom, offset: [0, -sheetNow() / 2], duration: 1200 });
+  });
+
+  // --- trouve-moi une cote ---
+  const LENS = [100, 200, 400, 700, 1000, 1500, 3000, 5000, 10000, 15000];
+  const PRESETS = [["Fractionné", 2, 8, 5], ["Courte et raide", 1, 15, 5], ["Montée au seuil", 6, 7, 15], ["Grand col", 8, 7, 20]];
+  const LOCAL = "Spécialité du coin";
+  const MAX_KM = 20;
+  const find = { len: 2, grade: 8, km: 5, at: null, where: "", pool: [], best: null, adapted: null, preset: null };
+  let findRun = 0, lastPlace = null;
+
+  function findFrom() {
+    const c = map.getCenter(), seen = (p) => map.getBounds().contains([p.lng, p.lat]);
+    if (lastPlace && map.getZoom() > FULL_ZOOM - 2 && seen(lastPlace.at)) { find.at = lastPlace.at; find.where = "de " + lastPlace.name; }
+    else if (userPos && (map.getZoom() < FULL_ZOOM - 1 || seen(userPos))) { find.at = { lng: userPos.lng, lat: userPos.lat }; find.where = "de moi"; }
+    else { find.at = map.getZoom() < FULL_ZOOM - 2 ? null : { lng: c.lng, lat: c.lat }; find.where = "du centre choisi"; }
+  }
+
+  const fitsLen = (c, L) => c.len > L * 0.7 && c.len < L * 1.4;
+  const fitsGrade = (c, g) => Math.abs(c.grade - g) <= Math.max(1.5, g * 0.2);
+  const within = (km) => find.pool.filter((h) => h.d <= km * 1000 && passes(h.climb));
+
+  // Le reglage le mieux servi ici, en favorisant un peu les vraies montees : court en ville, plus
+  // long pres des cols. Il faut assez de cotes pour avoir le choix.
+  function speciality(hits) {
+    let best = null, top = 0;
+    const enough = Math.min(6, Math.ceil(hits.length / 8));
+    for (let l = 0; l < LENS.length; l++) {
+      const byLen = hits.filter((h) => h.climb.named && fitsLen(h.climb, LENS[l]));
+      for (let g = 2; g <= 30; g++) {
+        const fits = byLen.filter((h) => fitsGrade(h.climb, g)), sum = fits.reduce((a, h) => a + Math.sqrt(h.climb.gain), 0);
+        if (fits.length >= enough && sum > top) { top = sum; best = [l, g]; }
+      }
+    }
+    return best;
+  }
+  // Curseurs : bornes et repartition des cotes du lieu. `adapt` = nouveau lieu, on repart de sa specialite.
+  function adaptFind(adapt, follow) {
+    if (adapt) {
+      find.km = [3, 5, 8, 12].find((km) => within(km).length >= 80) || MAX_KM;
+      const s = speciality(within(find.km));
+      if (s) [find.len, find.grade] = s;
+      find.preset = LOCAL;
+      find.adapted = find.at;
+    }
+    const hits = within(find.km), cs = hits.map((h) => h.climb);
+    find.best = speciality(hits);
+    const lens = LENS.map((L) => cs.filter((c) => fitsLen(c, L)).length);
+    const grades = cs.map((c) => c.grade).sort((a, b) => a - b), at = (q) => grades[Math.round(q * (grades.length - 1))];
+    find.lens = [0, LENS.length - 1]; find.grades = [2, 20]; find.bars = null;
+    if (!cs.length) return;
+    if (lens.some(Boolean)) find.lens = [lens.findIndex(Boolean), lens.length - 1 - [...lens].reverse().findIndex(Boolean)];
+    find.grades = [Math.max(1, Math.floor(at(0.01))), Math.min(30, Math.ceil(at(0.98)))];
+    if (find.grades[1] <= find.grades[0]) find.grades[1] = find.grades[0] + 1;
+    if (find.lens[1] === find.lens[0]) find.lens = find.lens[0] ? [find.lens[0] - 1, find.lens[0]] : [0, 1];
+    // un raccourci garde ses valeurs : c'est le curseur qui s'etend jusqu'a elles
+    if (find.preset) {
+      find.lens = [Math.min(find.lens[0], find.len), Math.max(find.lens[1], find.len)];
+      find.grades = [Math.min(find.grades[0], find.grade), Math.max(find.grades[1], find.grade)];
+    }
+    find.len = clamp(find.len, ...find.lens);
+    find.grade = clamp(find.grade, ...find.grades);
+    const from = (r, f) => Array.from({ length: r[1] - r[0] + 1 }, (_, i) => f(r[0] + i));
+    find.bars = { len: from(find.lens, (i) => lens[i]), grade: [] };
+    // la pente suit la longueur choisie : si rien ne correspond, on prend la pente la plus proche qui existe
+    const same = cs.filter((c) => fitsLen(c, LENS[find.len])), ok = (g) => same.some((c) => fitsGrade(c, g));
+    if (follow && !ok(find.grade)) {
+      const g = from(find.grades, (v) => v).filter(ok).sort((a, b) => Math.abs(a - find.grade) - Math.abs(b - find.grade))[0];
+      if (g) find.grade = g;
+    }
+    find.bars.grade = from(find.grades, (g) => same.filter((c) => Math.round(c.grade) === g).length);
+  }
+  const placeText = () => {
+    const cs = within(find.km).map((h) => h.climb);
+    if (!cs.length) return "Aucune côte à moins de " + find.km + " km" + (filtered() ? " avec ces filtres" : "") + ".";
+    const long = cs.reduce((a, b) => (b.len > a.len ? b : a)), mid = (k) => cs.map((c) => c[k]).sort((a, b) => a - b)[cs.length >> 1];
+    return plural(cs.length) + " à moins de " + find.km + " km : le plus souvent autour de " + dist(Math.round(mid("len") / 50) * 50 || 50) + " à " + fr(mid("grade")) + " %, jusqu'à " + dist(long.len) + ".";
+  };
+  function drawFindForm() {
+    const near = find.at && find.pool.length;
+    const has = (l, g, km) => !near || within(km).some((h) => fitsLen(h.climb, LENS[l]) && fitsGrade(h.climb, g));
+    const list = PRESETS.filter(([, l, g, km]) => has(l, g, km));
+    if (near && find.best) list.unshift([LOCAL, ...find.best, find.km]);
+    $("presets").innerHTML = list.map(([label, l, g, km]) => {
+      const on = find.preset === label && find.len === l && find.grade === g;
+      return '<button class="chip" data-label="' + label + '" data-set="' + [l, g, km] + '" aria-pressed="' + on + '">' + label + "</button>";
+    }).join("");
+    for (const [id, r, v] of [["s-len", find.lens, find.len], ["s-grade", find.grades, find.grade]]) { if (r) { $(id).min = r[0]; $(id).max = r[1]; } $(id).value = v; }
+    $("s-km").value = find.km;
+    for (const [id, bars, now] of [["b-len", find.bars && find.bars.len, find.len - (find.lens || [0])[0]], ["b-grade", find.bars && find.bars.grade, find.grade - (find.grades || [0])[0]]]) {
+      const max = bars ? Math.max(...bars) : 0;
+      $(id).hidden = !near || !max;
+      $(id).innerHTML = max ? bars.map((n, i) => '<i class="' + (i === now ? "on" : "") + '" style="height:' + (n ? Math.max(8, 100 * Math.sqrt(n / max)) : 0) + '%"></i>').join("") : "";
+    }
+    $("o-len").textContent = "environ " + dist(LENS[find.len]).replace(",0", "");
+    $("o-grade").textContent = "environ " + find.grade + " %";
+    $("o-km").textContent = find.km + " km";
+    $("l-km").textContent = find.at ? "Autour " + find.where + ", à moins de" : "À moins de";
+    $("place").textContent = near ? placeText() : "";
+  }
+  async function runFind(fit, adapt, follow) {
+    const run = ++findRun;
+    if (!find.at) {
+      find.pool = []; find.bars = null;
+      drawFindForm(); setLocal(null);
+      put("focus"); put("area");
+      $("list-title").textContent = "Où veux-tu grimper ?";
+      $("list-sub").textContent = "Cherche une ville, zoome sur un coin puis appuie sur « Chercher au centre de la carte », ou active ta position.";
+      $("items").innerHTML = "";
+      return;
+    }
+    try {
+      if (find.poolAt !== find.at) {
+        const at = find.at, pool = await climbsAround(at, MAX_KM);
+        if (run !== findRun || view !== "find") return;
+        find.pool = pool; find.poolAt = at;
+      }
+    } catch (e) { if (run === findRun) { $("list-title").textContent = "Les côtes n'ont pas pu être chargées"; $("list-sub").textContent = "Vérifie ta connexion puis réessaie."; } return; }
+    adaptFind(adapt, follow);
+    drawFindForm();
+    setLocal(find.pool.filter((h) => h.d <= find.km * 1000).map((h) => h.climb));
+    const L = LENS[find.len], gap = (c) => Math.abs(Math.log(c.len / L)) * 3 + Math.abs(c.grade - find.grade) / 2;
+    const hits = within(find.km).filter(({ climb: c }) => fitsLen(c, L) && fitsGrade(c, find.grade))
+      .sort((a, b) => b.climb.named - a.climb.named || gap(a.climb) - gap(b.climb));
+    $("list-title").textContent = hits.length ? plural(hits.length) + " à ta mesure" : "Aucune côte à cette mesure";
+    $("list-sub").textContent = hits.length ? (hits.length > 40 ? "Les 40 plus proches de ta demande" : "") : "Élargis la distance ou change la pente.";
+    $("items").innerHTML = hits.slice(0, 40).map((h) => itemHtml(h.climb, h.d / 1000)).join("");
+    put("focus", hits.slice(0, 40).map((h) => feat("MultiLineString", h.parts.flatMap((f) => f.lines()), { idx: h.climb.idx, avg_grade: h.climb.grade, on: true })));
+    const ring = circle(find.at, find.km * 1000);
+    put("area", [feat("Polygon", [ring])]);
+    if (fit) fitPoints(ring);
+    markRow();
+  }
+  function openFind() {
+    if (sel) closeClimb(true);
+    findFrom();
+    setView("find");
+    // meme coin que la derniere fois : on garde les reglages choisis
+    runFind(true, !!find.at && (!find.adapted || distM(find.at, find.adapted) > 1000));
+  }
+  $("find-btn").addEventListener("click", () => (view === "find" ? goHome() : openFind()));
+  $("find-here").addEventListener("click", () => {
+    if (map.getZoom() < FULL_ZOOM - 2) { showToast("Zoome d'abord sur le coin qui t'intéresse"); return; }
+    // centre de la partie visible, au-dessus du panneau
+    const box = map.getContainer(), c = map.unproject([box.clientWidth / 2, (box.clientHeight - sheetNow()) / 2]);
+    find.at = { lng: c.lng, lat: c.lat }; find.where = "du centre choisi";
+    runFind(true, true);
+  });
+  $("presets").addEventListener("click", (e) => {
+    const { set, label } = e.target.dataset;
+    if (!set) return;
+    // un second appui sur un raccourci allume revient a la specialite du coin
+    if (e.target.getAttribute("aria-pressed") === "true") { if (label !== LOCAL) runFind(true, true); return; }
+    [find.len, find.grade, find.km] = set.split(",").map(Number);
+    find.preset = label;
+    runFind(true);
+  });
+  let findTimer = null;
+  for (const [id, key] of [["s-len", "len"], ["s-grade", "grade"], ["s-km", "km"]]) $(id).addEventListener("input", (e) => {
+    find[key] = +e.target.value;
+    if (key !== "km") find.preset = null;
+    drawFindForm();
+    clearTimeout(findTimer);
+    findTimer = setTimeout(() => runFind(key === "km", false, key !== "grade"), 200);
+  });
+
+  function circle(p, meters, steps = 64) {
+    const dLat = meters / 111320, dLng = dLat / Math.cos((p.lat * Math.PI) / 180);
+    return Array.from({ length: steps + 1 }, (_, i) => { const a = ((i % steps) / steps) * 2 * Math.PI; return [p.lng + dLng * Math.cos(a), p.lat + dLat * Math.sin(a)]; });
+  }
+
+  // --- fiche ---
+  let at = null, range = null; // point suivi et portion mesuree, en fraction de la longueur
+  let raf = 0, backCam = null;
+
+  async function openClimb(c, opts = {}) {
+    if (!c) return;
+    stopReplay();
+    if (!sel && view !== "home") backCam = { center: map.getCenter(), zoom: map.getZoom() };
+    sel = c; at = null; range = null;
+    document.body.classList.add("sel");
+    document.body.classList.remove("filters");
+    $("hits").hidden = true;
+    $("fiche").hidden = false;
+    fillFiche();
+    dimMap(); markRow(); setHover(null);
+    put("portion"); put("cursor");
+    if (c.line) put("chosen", [feat("LineString", c.line, { avg_grade: c.grade })]); else put("chosen");
+    let line = null;
+    try { line = await traceOf(c); } catch (e) { /* reseau : on garde bas et haut */ }
+    if (sel !== c) return;
+    c.shape = line || [c.bot, c.top].filter(Boolean).map((p) => [p.lng, p.lat]);
+    if (line) put("chosen", [feat("LineString", line, { avg_grade: c.grade })]);
+    setUrl();
+    if (opts.fit !== false) fitPoints(c.shape);
+    drawOnMap();
+  }
+  function closeClimb(keepCam) {
+    stopReplay();
+    sel = null; at = null; range = null;
+    document.body.classList.remove("sel");
+    $("fiche").hidden = true;
+    for (const id of ["chosen", "portion", "cursor"]) put(id);
+    dimMap(); markRow(); setUrl();
+    map.resize();
+    if (backCam && keepCam !== true && view !== "home") map.easeTo({ ...backCam, duration: 500 });
+    backCam = null;
+    if (view === "home") map.once("idle", refreshHome), map.triggerRepaint();
+  }
+  $("f-close").addEventListener("click", () => closeClimb());
+
+  const level = (c) => { // longueur x pente
+    const s = c.len * c.grade;
+    return c.stairs ? "Escalier" : s > 80000 ? "Hors catégorie" : s > 48000 ? "Très difficile" : s > 24000 ? "Difficile" : s > 10000 ? "Soutenue" : s > 4000 ? "Modérée" : "Facile";
+  };
+  function fillFiche() {
+    const c = sel;
+    $("f-name").textContent = c.name;
+    $("f-where").textContent = surfaceText(c.p.surface) + (c.bike ? "" : ", à pied uniquement");
+    $("f-grade").textContent = fr(c.grade, 1) + " %";
+    $("f-level").textContent = level(c);
+    const stats = [[dist(c.len), "longueur"], ["+" + fr(c.gain) + " m", c.stairs && !c.steps ? "dénivelé estimé" : "dénivelé"]];
+    if (c.steps) stats.push([fr(c.steps), "marches"]);
+    $("f-stats").innerHTML = stats.map(([v, k]) => '<div><dd class="big">' + v + "</dd><dt>" + k + "</dt></div>").join("");
+    $("f-share").textContent = "Partager";
+    drawProfile();
+  }
+
+  // --- profil interactif ---
+  const prof = $("prof");
+  let G = null; // geometrie du profil affiche
+  const nice = (span, n) => { const r = span / n, p = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map((k) => k * p).find((v) => v >= r); };
+  const sections = (c, w) => clamp(Math.min(Math.floor(w / 58), Math.floor(c.len / 60)), 2, 14);
+  const part = (c, a, b) => { const m = (b - a) * c.len, z = elev(c, b) - elev(c, a); return { m, z, g: (100 * z) / m }; };
+
+  function drawProfile() {
+    if (!sel) return;
+    const c = sel, w = prof.clientWidth || 390, h = parseInt(getComputedStyle(prof).getPropertyValue("--ph")) || 236;
+    const lo = Math.min(...c.ele), hi = Math.max(...c.ele), base = h - 28, top = 50, foot = base - 34, n = c.ele.length - 1;
+    const X = (t) => t * w, Y = (e) => foot - ((e - lo) / (hi - lo || 1)) * (foot - top), f1 = (v) => v.toFixed(1);
+    G = { w, h, base, X, Y };
+    const line = curve(c.ele.map((e, i) => [X(i / n), Y(e)])), k = sections(c, w);
+    const text = (x, y, t, a) => '<text x="' + f1(x) + '" y="' + f1(y) + '" ' + a + ">" + t + "</text>";
+    const HALO = 'stroke="#fff" stroke-width="3.5" paint-order="stroke"';
+    let s = gradient(c, "pente", 32), over = "";
+    const ge = nice(hi - lo || 1, 3), gd = nice(c.len, w / 110);
+    for (let e = Math.ceil(lo / ge) * ge; e <= hi; e += ge) {
+      s += '<path d="M0 ' + f1(Y(e)) + "H" + w + '" stroke="#dde3de"/>';
+      over += text(16, Y(e) - 5, fr(e) + " m", 'font-size="13" fill="#4f5c55" ' + HALO);
+    }
+    s += '<path d="' + line + "V" + base + 'H0Z" fill="url(#pente)"/>';
+    for (let i = 1; i < k; i++) s += '<path d="M' + f1(X(i / k)) + " " + f1(Y(elev(c, i / k))) + "V" + base + '" stroke="#fff" stroke-opacity=".55"/>';
+    s += '<path d="' + line + '" fill="none" stroke="#16221d" stroke-width="2.5" stroke-linejoin="round"/>' + over;
+    if (range) s += '<path d="M0 0H' + X(range[0]) + "V" + base + "H0ZM" + X(range[1]) + " 0H" + w + "V" + base + "H" + X(range[1]) + 'Z" fill="#fff" fill-opacity=".72"/>' +
+      '<path d="M' + X(range[0]) + " 30V" + base + "M" + X(range[1]) + " 30V" + base + '" stroke="#16221d" stroke-width="2"/>';
+    for (let i = 0; i < k; i++) {
+      const g = part(c, i / k, (i + 1) / k).g;
+      s += text(X((i + 0.5) / k), base - 11, fr(Math.max(0, g)) + " %", 'text-anchor="middle" font-size="14" font-weight="600" fill="' + (g < 9 ? INK : "#fff") + '"');
+    }
+    // portion la plus raide : 100 m au moins
+    const win = clamp(Math.max(100, c.len / 12) / c.len, 0.02, 1);
+    if (win < 0.7 && !c.stairs && !range) {
+      let best = { g: 0 }, bt = 0;
+      for (let i = 0; i <= 200; i++) { const a = (i / 200) * (1 - win), p = part(c, a, a + win); if (p.g > best.g) { best = p; bt = a; } }
+      const mid = bt + win / 2;
+      s += '<g id="steep"><path d="' + curve(Array.from({ length: 9 }, (_, i) => { const t = bt + (win * i) / 8; return [X(t), Y(elev(c, t)) - 9]; })) +
+        '" fill="none" stroke="#16221d" stroke-width="3" stroke-linecap="round"/>' +
+        text(clamp(X(mid), 34, w - 34), Y(elev(c, mid)) - 22 - Math.abs(Y(elev(c, bt + win)) - Y(elev(c, bt))) / 2, fr(best.g) + " % max", 'text-anchor="middle" font-size="15" font-weight="600" fill="#16221d" ' + HALO) + "</g>";
+    }
+    for (let m = 0; m < c.len * 0.93; m += gd) s += text(Math.max(16, X(m / c.len)), h - 9, m ? dist(m).replace(",0", "") : "Départ", 'text-anchor="' + (m ? "middle" : "start") + '" font-size="13" fill="#4f5c55"');
+    prof.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" aria-hidden="true">' + s + '<g id="cur"></g></svg>';
+    drawCursor();
+  }
+
+  function drawCursor() {
+    if (!sel || !G) return;
+    const c = sel, steep = $("steep");
+    let s = "", read;
+    if (at !== null) {
+      const x = G.X(at), e = elev(c, at), tip = fr(e) + " m, " + fr(slope(c, at)) + " %", tw = tip.length * 8 + 20, tx = clamp(x - tw / 2, 4, G.w - tw - 4);
+      s = '<path d="M' + x.toFixed(1) + " 34V" + G.base + '" stroke="#16221d" stroke-width="1.5"/><circle cx="' + x + '" cy="' + G.Y(e) + '" r="8" fill="#16221d" stroke="#fff" stroke-width="3"/>' +
+        '<rect x="' + tx + '" y="4" width="' + tw + '" height="30" rx="9" fill="#16221d"/><text x="' + (tx + tw / 2) + '" y="24" text-anchor="middle" font-size="15" font-weight="600" fill="#fff">' + tip + "</text>";
+    }
+    if (steep) steep.style.visibility = at === null ? "" : "hidden";
+    $("cur").innerHTML = s;
+    if (range) { const r = part(c, ...range); read = "Portion : " + dist(Math.round(r.m / 10) * 10) + " à " + fr(r.g, 1) + " %, +" + fr(Math.max(0, r.z)) + " m"; }
+    else if (at !== null) read = "Encore " + dist(Math.round(((1 - at) * c.len) / 10) * 10) + " et +" + fr(Math.max(0, c.ele[c.ele.length - 1] - elev(c, at))) + " m";
+    else read = c.stairs && !c.steps ? "Nombre de marches inconnu" : narrow() ? "Touche une portion" : "Clique une portion, ou glisse pour en mesurer une";
+    $("f-read").textContent = read;
+    drawOnMap();
+  }
+  function drawOnMap() {
+    const line = sel && sel.line;
+    put("cursor", line && at !== null ? [feat("Point", cutLine(line, at, at)[0])] : []);
+    put("portion", line && range ? [feat("LineString", cutLine(line, ...range))] : []);
+  }
+
+  const tAt = (e) => { const r = prof.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); };
+  let p0 = null, moved = false, mouse = false;
+  prof.addEventListener("pointerdown", (e) => {
+    if (!sel || (e.pointerType === "mouse" && e.button !== 0)) return;
+    stopReplay();
+    p0 = tAt(e); moved = false; mouse = e.pointerType === "mouse"; at = p0;
+    try { prof.setPointerCapture(e.pointerId); } catch (err) { /* pointeur deja relache */ }
+    drawCursor();
+  });
+  prof.addEventListener("pointermove", (e) => {
+    if (!sel || (p0 === null && raf)) return;
+    const t = tAt(e);
+    if (p0 !== null && Math.abs(t - p0) > 0.02) moved = true;
+    // souris : glisser mesure une portion ; doigt : glisser fait avancer le point
+    if (p0 !== null && mouse && moved) { range = [Math.min(t, p0), Math.max(t, p0)]; at = null; drawProfile(); }
+    else { at = t; drawCursor(); }
+  });
+  const profEnd = (e) => {
+    if (p0 === null || !sel) return;
+    const t = p0, k = sections(sel, G.w), i = Math.min(k - 1, Math.floor(t * k)), same = range && Math.abs(range[0] - i / k) < 1e-6 && Math.abs(range[1] - (i + 1) / k) < 1e-6;
+    p0 = null;
+    if (moved && mouse) return;
+    if (!moved && e.type === "pointerup") range = same ? null : [i / k, (i + 1) / k];
+    at = null;
+    drawProfile();
+  };
+  prof.addEventListener("pointerup", profEnd);
+  prof.addEventListener("pointercancel", profEnd);
+  prof.addEventListener("pointerleave", () => { if (p0 === null && !raf && at !== null) { at = null; drawCursor(); } });
+  prof.addEventListener("keydown", (e) => {
+    const d = { ArrowRight: 0.02, ArrowLeft: -0.02 }[e.key];
+    if (!d || !sel) return;
+    e.preventDefault(); stopReplay();
+    at = clamp((at === null ? 0 : at) + d, 0, 1);
+    drawCursor();
+  });
+  prof.addEventListener("blur", () => { if (at !== null && !raf) { at = null; drawCursor(); } });
+  let profW = 0;
+  new ResizeObserver(() => { if (prof.clientWidth && prof.clientWidth !== profW) { profW = prof.clientWidth; drawProfile(); } }).observe(prof);
+
+  function stopReplay() { cancelAnimationFrame(raf); raf = 0; }
+  $("f-play").addEventListener("click", () => {
+    stopReplay();
+    range = null; at = 0;
+    drawProfile();
+    const t0 = performance.now(), T = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 6000;
+    const step = (now) => {
+      at = clamp((now - t0) / T, 0, 1);
+      drawCursor();
+      raf = requestAnimationFrame(at < 1 ? step : () => { raf = 0; });
+    };
+    raf = requestAnimationFrame(step);
+  });
+
+  // --- liens partages ---
+  // "#c=lat,lon,longueur,D+,nom" : l'idx change a chaque recalcul des donnees et casserait les
+  // liens. Un point de la ligne + nom + longueur + D+ se retrouvent, eux, d'une version a l'autre.
+  // Avec la vue : &bm=sat|plan, &f=asphalt,dirt (revetements) et &p=bike (cyclables).
+  function climbHash(c) {
+    const l = c.shape || c.line || [[c.bot.lng, c.bot.lat]], [lng, lat] = l[Math.floor(l.length / 2)];
+    let q = "&bm=" + (isSatellite() ? "sat" : "plan");
+    if (activeSurfaces.size) q += "&f=" + [...activeSurfaces].join(",");
+    if (bikeOnly) q += "&p=bike";
+    return "#c=" + lat.toFixed(5) + "," + lng.toFixed(5) + "," + c.len + "," + c.gain + "," + encodeURIComponent(c.name) + q;
+  }
+  function parseHash() {
+    // le nom est encode (encodeURIComponent) : ni "&" ni "," bruts dedans
+    const [main, ...rest] = location.hash.slice(1).split("&");
+    const m = /^c=(-?[\d.]+),(-?[\d.]+),(\d+),(\d+),(.+)$/.exec(main);
+    if (!m || Math.abs(+m[1]) > 85 || Math.abs(+m[2]) > 180) return null;
+    let name;
+    try { name = decodeURIComponent(m[5]); } catch (e) { return null; }
+    const params = Object.fromEntries(rest.map((kv) => kv.split("=")).filter((kv) => kv.length === 2));
+    const valid = new Set(SURFACE_CATS.map((c) => c.key));
+    return { lat: +m[1], lng: +m[2], len: +m[3], gain: +m[4], name, bm: params.bm,
+      filters: (params.f || "").split(",").filter((k) => valid.has(k)), bikeOnly: params.p === "bike" };
+  }
+  function setUrl() {
+    if (sel && !sel.shape) return; // trace pas encore charge
+    try { history.replaceState(null, "", sel ? climbHash(sel) : location.pathname + location.search); } catch (e) { /* ignore */ }
+    document.title = sel ? sel.name + " - " + SITE_TITLE : SITE_TITLE;
+  }
+
+  // Les donnees peuvent avoir ete recalculees depuis l'envoi du lien, donc par ordre :
+  // meme nom et longueur proche ; meme nom au meme endroit ; toute cote passant la.
+  async function findTarget(t) {
+    const tol = Math.max(40, t.len * 0.1);
+    let best = null, bestScore = Infinity;
+    for (const f of await loadTile(TILE_MAX, ...tileXY(t, TILE_MAX))) {
+      const c = f.climb, sameName = c.name === t.name, sameLen = Math.abs(c.len - t.len) <= tol;
+      const d = nearLines(t, f.lines()), rank = sameName && sameLen ? 0 : sameName && d <= 40 ? 1 : d <= 25 ? 2 : 3;
+      if (rank < 3 && rank * 1e6 + d < bestScore) { best = c; bestScore = rank * 1e6 + d; }
+    }
+    return best && { climb: best, recomputed: bestScore >= 1e6 };
+  }
+  async function openTarget(t) {
+    let found;
+    try { found = await findTarget(t); } catch (e) { showToast("La côte n'a pas pu être chargée. Vérifie ta connexion."); return; }
+    if (!found) { map.jumpTo({ center: [t.lng, t.lat], zoom: 14 }); showToast("Cette côte n'existe plus : les données ont été recalculées", true); return; }
+    // recalculee, la cote peut ne plus passer les filtres du lien (revetement...) : on les enleve
+    if (!passes(found.climb)) { activeSurfaces.clear(); bikeOnly = false; applyFilters(); }
+    openClimb(found.climb);
+    if (found.recomputed) showToast("Côte recalculée depuis l'envoi du lien : tracé et chiffres mis à jour", true);
+  }
+  function openFromHash() {
+    const t = parseHash();
+    if (!t) return;
+    if (view !== "home") setView("home");
+    if (t.bm === "sat" || t.bm === "plan") setSatellite(t.bm === "sat", { persist: false });
+    bikeOnly = t.bikeOnly;
+    activeSurfaces.clear();
+    t.filters.forEach((k) => activeSurfaces.add(k));
+    applyFilters();
+    openTarget(t);
+  }
+  window.addEventListener("hashchange", openFromHash);
+
+  // Presse-papiers (API moderne, repli execCommand quand elle est refusee)
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* repli */ }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { /* ignore */ }
+    ta.remove();
+    return ok;
+  }
+  $("f-share").addEventListener("click", async () => {
+    const c = sel, url = location.origin + location.pathname + climbHash(c);
+    if (await copyText(url)) { showToast("Lien copié"); if (sel === c) $("f-share").textContent = "Copié"; }
+    else window.prompt("Copie le lien de cette côte :", url);
+  });
+
+  // --- entourer une zone ---
+  const zone = { poly: null, all: [], here: [], on: [], goal: 600 };
+  let draw = null, snap = [], counted = 0;
+  const pad = $("pad");
+
+  function startDraw() {
+    if (sel) closeClimb(true);
+    if (map.getZoom() < FULL_ZOOM) {
+      // plus loin, les tuiles masquent des cotes : la liste serait incomplete
+      if (map.getZoom() < 8) { showToast("Zoome d'abord sur un coin, ou cherche une ville"); return; }
+      map.easeTo({ zoom: FULL_ZOOM + 0.05, duration: 500 });
+    }
+    setView("draw");
+    draw = null;
+    $("pad-path").setAttribute("d", "");
+    $("z-title").textContent = "Entoure ta zone";
+    $("z-ask").textContent = "Dessine librement sur la carte. Les côtes prises dans le tracé apparaîtront ici.";
+    $("z-goals").innerHTML = $("z-list").innerHTML = "";
+    $("z-foot").hidden = true;
+    $("hint").textContent = narrow() ? "Entoure un coin avec le doigt" : "Entoure un coin de carte, sans lâcher le bouton";
+  }
+  document.querySelectorAll(".js-zone").forEach((b) => b.addEventListener("click", startDraw));
+  $("redraw").addEventListener("click", startDraw);
+  $("z-close").addEventListener("click", goHome);
+
+  // Photo des cotes affichees, decoupees en petits morceaux avec leur longueur : le comptage
+  // pendant le trace n'interroge plus la carte.
+  function snapshot() {
+    const by = new Map();
+    for (const f of map.queryRenderedFeatures({ layers: ["climbs-line"] })) {
+      const c = climbOf(f.properties);
+      let s = by.get(c.idx);
+      if (!s) by.set(c.idx, (s = { c, lines: [], bits: [] }));
+      for (const l of linesOf(f.geometry)) {
+        s.lines.push(l);
+        for (let i = 1; i < l.length; i++) {
+          const d = distM(ll(l[i - 1]), ll(l[i])), n = Math.ceil(d / 200) || 1;
+          for (let k = 0; k < n; k++) { const u = (k + 0.5) / n; s.bits.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * u, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * u, d / n]); }
+        }
+      }
+    }
+    return [...by.values()];
+  }
+  function inPoly(x, y, poly) {
+    let r = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [a, b] = poly[i], [c, d] = poly[j];
+      if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) r = !r;
+    }
+    return r;
+  }
+  // Dans la zone : la moitie du trace environ, ou les deux extremites.
+  function inside(poly) {
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const hit = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && inPoly(x, y, poly);
+    return snap.filter(({ c, bits }) => (c.bot && c.top && hit(c.bot.lng, c.bot.lat) && hit(c.top.lng, c.top.lat)) ||
+      bits.reduce((a, [x, y, d]) => a + (hit(x, y) ? d : 0), 0) >= 0.45 * c.len);
+  }
+  const drawPoint = (e) => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const toPoly = (pts) => pts.map((p) => { const q = map.unproject(p); return [q.lng, q.lat]; });
+  let drawPointer = null;
+  pad.addEventListener("pointerdown", (e) => {
+    if (drawPointer !== null || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (map.isMoving() || !map.areTilesLoaded()) { showToast("La carte se charge, réessaie dans un instant"); return; }
+    e.preventDefault();
+    drawPointer = e.pointerId;
+    try { pad.setPointerCapture(e.pointerId); } catch (err) { /* pointeur deja relache */ }
+    snap = snapshot();
+    draw = [drawPoint(e)];
+  });
+  pad.addEventListener("pointermove", (e) => {
+    if (!draw || e.pointerId !== drawPointer) return;
+    const p = drawPoint(e), l = draw[draw.length - 1];
+    if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 5) return;
+    draw.push(p);
+    $("pad-path").setAttribute("d", "M" + draw.map((q) => q.join(" ")).join("L"));
+    if (e.timeStamp - counted > 60 && draw.length > 2) { counted = e.timeStamp; $("hint").textContent = plural(inside(toPoly(draw)).length) + " dans le tracé"; }
+  });
+  pad.addEventListener("pointercancel", () => { if (view === "draw") { drawPointer = null; startDraw(); } });
+  pad.addEventListener("pointerup", (e) => {
+    if (!draw || e.pointerId !== drawPointer) return;
+    const d = draw;
+    draw = null; drawPointer = null;
+    const area = Math.abs(d.reduce((a, p, i) => { const q = d[(i + 1) % d.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+    if (area < 1500) { startDraw(); showToast("Entoure une zone un peu plus grande"); return; }
+    zone.poly = toPoly(d);
+    // on garde ce qui entre dans le trace sans tenir compte des filtres changes ensuite
+    zone.all = inside(zone.poly);
+    zone.here = zone.all.map((s) => s.c);
+    snap = [];
+    setView("zone");
+    put("area", [feat("Polygon", [[...zone.poly, zone.poly[0]]])]);
+    fillZone(600);
+    fitPoints(zone.poly);
+  });
+
+  const zoneList = () => zone.all.filter((s) => passes(s.c));
+  // point de depart suppose pour ordonner : chez soi ou ma position si c'est a cote, sinon le milieu de la zone
+  function zoneStart() {
+    const xs = zone.poly.map((p) => p[0]), ys = zone.poly.map((p) => p[1]);
+    const mid = { lng: (Math.min(...xs) + Math.max(...xs)) / 2, lat: (Math.min(...ys) + Math.max(...ys)) / 2 };
+    return [userPos, loadHome()].find((p) => p && distM(p, mid) < 40000) || mid;
+  }
+  // Sortie : on enchaine la cote qui rapporte le plus de denivele pour le moins de liaison,
+  // jusqu'au denivele voulu (0 = toutes).
+  function plan(goal, list) {
+    let left = list.filter((c) => c.bike && c.bot && c.top), here = zoneStart(), sum = 0;
+    const out = [], smallest = left.reduce((a, b) => (!a || b.gain < a.gain ? b : a), null);
+    if (!goal) out.push(...left);
+    while (goal && left.length && sum < goal * 0.95) {
+      let next = null, bd = Infinity;
+      for (const c of left) if (sum + c.gain <= goal * 1.15) { const d = (distM(here, c.bot) + 400) / c.gain; if (d < bd) { bd = d; next = c; } }
+      if (!next) break;
+      out.push(next); sum += next.gain; here = next.top;
+      left = left.filter((c) => c !== next);
+    }
+    if (!out.length && smallest) out.push(smallest);
+    return orderClimbs(zoneStart(), out, true).seq;
+  }
+  function fillZone(goal) {
+    zone.goal = goal === null ? 600 : goal;
+    zone.on = plan(zone.goal, zoneList().map((s) => s.c));
+    drawZone();
+  }
+  function drawZone() {
+    setLocal(zone.here);
+    const list = zoneList(), foot = list.filter((s) => !s.c.bike).length, on = zone.on;
+    const rank = new Map(on.map((c, i) => [c.idx, i + 1]));
+    $("z-title").textContent = plural(list.length) + " dans ta zone";
+    $("z-ask").textContent = list.length ? "Combien veux-tu grimper ?" : filtered() ? "Aucune avec ces filtres. Change-les ou entoure un autre coin." : "Entoure un autre coin, ou élargis le tracé.";
+    $("z-goals").innerHTML = list.length ? [[0, "Toutes"], [300, "300 m"], [600, "600 m"], [1000, "1 000 m"]].map(([g, l]) =>
+      '<button class="chip" data-goal="' + g + '" aria-pressed="' + (zone.goal === g) + '">' + l + "</button>").join("") : "";
+    const rest = list.map((s) => s.c).filter((c) => !rank.has(c.idx)).sort((a, b) => b.named - a.named || b.gain - a.gain);
+    const rows = on.concat(rest), MAX = 200;
+    $("z-list").innerHTML = rows.slice(0, MAX).map((c) => {
+      const n = rank.get(c.idx) || "";
+      return '<div class="zrow" data-idx="' + esc(c.idx) + '"><button class="pick" aria-label="Ajouter ou retirer de la sortie" aria-pressed="' + !!n + '"><i>' + n + '</i></button>' +
+        '<button class="open"><span><b>' + esc(c.name) + "</b><small>" + summary(c) + (c.bike ? "" : ", à pied") + "</small></span>" + mini(c) + "</button></div>";
+    }).join("") + (rows.length > MAX ? '<p class="empty muted">Et ' + plural(rows.length - MAX) + " de moindre dénivelé, visibles sur la carte.</p>" : "");
+    $("z-foot").hidden = !list.length;
+    $("z-total").textContent = on.length ? plural(on.length) + ", +" + fr(on.reduce((a, c) => a + c.gain, 0)) + " m de montée" : "Aucune côte choisie";
+    $("z-note").textContent = foot ? plural(foot) + " à pied, hors de l'itinéraire vélo" : "";
+    $("z-go").classList.toggle("off", !on.length);
+    put("focus", list.map((s) => feat("MultiLineString", s.lines, { idx: s.c.idx, avg_grade: s.c.grade, on: rank.has(s.c.idx) })).sort((a, b) => a.properties.on - b.properties.on));
+    put("marks", on.length > 30 ? [] : on.map((c, i) => feat("Point", [c.bot.lng, c.bot.lat], { n: String(i + 1) })));
+  }
+  $("z-goals").addEventListener("click", (e) => { if (e.target.dataset.goal) fillZone(+e.target.dataset.goal); });
+  $("z-list").addEventListener("click", (e) => {
+    const row = e.target.closest("[data-idx]"), c = row && known.get(+row.dataset.idx);
+    if (!c) return;
+    if (!e.target.closest(".pick")) { openClimb(c); return; }
+    if (!c.bike) { showToast("À pied uniquement, hors de l'itinéraire vélo"); return; }
+    if (!c.bot || !c.top) { showToast("Les extrémités de cette côte sont inconnues"); return; }
+    const top = $("z-list").scrollTop;
+    zone.goal = null;
+    zone.on = zone.on.includes(c) ? zone.on.filter((k) => k !== c) : zone.on.concat(c);
+    drawZone();
+    $("z-list").scrollTop = top;
+  });
+
   // --- itineraire Geovelo ---
-  // Depuis la liste de zone : boucle qui monte chaque cote du bas vers le haut, au depart de
-  // chez soi. Lien Geovelo : from=lon,lat & steps=lon,lat;lon,lat;... & to=lon,lat (format lu dans
-  // le code public de geovelo.app : les etapes sont separees par ";").
-  // Pas de plafond sur le nombre d'etapes cote Geovelo : testes jusqu'a 39 etapes (39 km, boucle de
-  // 3 h 20), tout passe. Seule borne : la longueur de l'URL (~23 caracteres par etape, ~7 000 au
-  // total pour rester sous les limites usuelles des navigateurs / CDN) -> 150 cotes max.
+  // Monte chaque cote du bas vers le haut. Lien : from=lon,lat & steps=lon,lat;lon,lat;... & to=lon,lat
+  // (format lu dans le code public de geovelo.app). Pas de plafond d'etapes cote Geovelo ; seule
+  // borne : la longueur de l'URL (~23 caracteres par etape, ~7 000 au total) -> 150 cotes max.
   const ROUTE_MAX_CLIMBS = 150;
   const ROUTE_MIN_GAP_M = 25; // deux etapes plus proches que ca n'en font qu'une
-
-  const routeModal = document.getElementById("route-modal");
-  const routeOpenEl = document.getElementById("route-open");
-  const routeCountEl = document.getElementById("route-count");
-  const routeLoopEl = document.getElementById("route-loop");
-  const routeHomeBtn = document.getElementById("route-home");
-  const routePosBtn = document.getElementById("route-pos");
-  const pickBar = document.getElementById("pick-bar");
-  let zoneFeats = [];
-  let routeStartKind = null; // "home" | "pos"
-  let routePos = null; // derniere position obtenue pour l'itineraire
-  let picking = false;
-  let homeMarker = null;
-
-  const parsePoint = (str) => {
-    const [lng, lat] = String(str || "").split(",").map(Number);
-    return Number.isFinite(lng) && Number.isFinite(lat) ? { lng, lat } : null;
-  };
-  const distM = (a, b) => haversineKm(a.lat, a.lng, b.lat, b.lng) * 1000;
   const f6 = (p) => p.lng.toFixed(6) + "," + p.lat.toFixed(6);
+  let routeClimbs = [], routeStartKind = null, routePos = null, picking = false, homeMarker = null;
 
   function loadHome() {
     try {
@@ -1238,7 +1697,7 @@
       return h && Number.isFinite(h.lng) && Number.isFinite(h.lat) ? h : null;
     } catch (e) { return null; }
   }
-  function drawHomeMarker(h) {
+  function drawHome(h) {
     if (!homeMarker) {
       const el = document.createElement("div");
       el.className = "home-pin";
@@ -1249,19 +1708,11 @@
   }
   function saveHome(h) {
     try { localStorage.setItem("home", JSON.stringify(h)); } catch (e) { /* stockage indisponible */ }
-    drawHomeMarker(h);
-  }
-  map.on("load", () => { const h = loadHome(); if (h) drawHomeMarker(h); });
-
-  function climbsWithEnds() {
-    return zoneFeats
-      .filter((f) => f.properties.bike !== 0) // Geovelo n'y ferait pas passer un velo
-      .map((f) => ({ f, bot: parsePoint(f.properties.bot), top: parsePoint(f.properties.top) }))
-      .filter((k) => k.bot && k.top);
+    drawHome(h);
   }
 
-  // Ordre de visite : plus proche voisin, puis 2-opt. Chaque cote garde son sens (bas -> haut),
-  // on ne permute que l'ORDRE des cotes ; la distance de liaison est a vol d'oiseau.
+  // Ordre de visite : plus proche voisin, puis 2-opt. Chaque cote garde son sens (bas -> haut) ;
+  // la distance de liaison est a vol d'oiseau.
   function orderClimbs(start, climbs, loop) {
     const cost = (seq) => {
       let c = 0, cur = start;
@@ -1277,163 +1728,172 @@
       seq.push(k);
       cur = k.top;
     }
-    let best = cost(seq), improved = true;
+    let best = cost(seq), improved = seq.length <= 60;
     while (improved) {
       improved = false;
-      for (let i = 0; i < seq.length - 1; i++) {
-        for (let j = i + 1; j < seq.length; j++) {
-          const cand = seq.slice(0, i).concat(seq.slice(i, j + 1).reverse(), seq.slice(j + 1));
-          const c = cost(cand);
-          if (c < best - 1) { seq = cand; best = c; improved = true; }
-        }
+      for (let i = 0; i < seq.length - 1; i++) for (let j = i + 1; j < seq.length; j++) {
+        const cand = seq.slice(0, i).concat(seq.slice(i, j + 1).reverse(), seq.slice(j + 1)), c = cost(cand);
+        if (c < best - 1) { seq = cand; best = c; improved = true; }
       }
     }
     return { seq, transferM: best };
   }
 
-  function routeStartPoint() {
-    if (routeStartKind === "home") return loadHome();
-    if (routeStartKind === "pos") return routePos;
-    return null;
-  }
-
-  // Calcule l'itineraire courant a partir des reglages de la fenetre.
+  const routeStart = () => (routeStartKind === "home" ? loadHome() : routeStartKind === "pos" ? routePos : null);
   function computeRoute() {
-    const start = routeStartPoint();
-    const all = climbsWithEnds();
-    if (!start || !all.length) return null;
-    const n = Math.min(+routeCountEl.value, all.length);
-    const loop = routeLoopEl.checked;
-    const { seq, transferM } = orderClimbs(start, all.slice(0, n), loop);
-
+    const start = routeStart();
+    if (!start || !routeClimbs.length) return null;
+    const loop = $("route-loop").checked;
+    const { seq, transferM } = orderClimbs(start, routeClimbs.slice(0, ROUTE_MAX_CLIMBS), loop);
     const wp = [];
     for (const k of seq) wp.push(k.bot, k.top);
-    // sans boucle, le dernier sommet devient l'arrivee
-    const to = loop ? start : wp.pop();
+    const to = loop ? start : wp.pop(); // sans retour, le dernier sommet devient l'arrivee
     const steps = [];
     let prev = start;
-    for (const p of wp) { if (distM(prev, p) >= ROUTE_MIN_GAP_M) { steps.push(p); prev = p; } }
+    for (const p of wp) if (distM(prev, p) >= ROUTE_MIN_GAP_M) { steps.push(p); prev = p; }
     while (steps.length && distM(steps[steps.length - 1], to) < ROUTE_MIN_GAP_M) steps.pop();
-
-    const pts = [start, ...steps, to];
-    const lngs = pts.map((p) => p.lng), lats = pts.map((p) => p.lat);
+    const pts = [start, ...steps, to], lngs = pts.map((p) => p.lng), lats = pts.map((p) => p.lat);
     const center = { lng: (Math.min(...lngs) + Math.max(...lngs)) / 2, lat: (Math.min(...lats) + Math.max(...lats)) / 2 };
     const span = Math.max(Math.max(...lngs) - Math.min(...lngs), (Math.max(...lats) - Math.min(...lats)) * 1.4, 0.004);
-    const zoom = Math.max(8, Math.min(16, Math.floor(Math.log2(1081 / span))));
     const q = new URLSearchParams({ c: f6(center), from: f6(start) });
     if (steps.length) q.set("steps", steps.map(f6).join(";"));
     q.set("to", f6(to));
-    q.set("z", String(zoom));
-
-    return {
-      url: "https://geovelo.app/fr/route/?" + q.toString(),
-      nClimbs: seq.length,
-      nSteps: steps.length,
-      dplus: seq.reduce((a, k) => a + k.f.properties.elev_gain_m, 0),
-      climbM: seq.reduce((a, k) => a + k.f.properties.length_m, 0),
-      transferM,
-    };
+    q.set("z", String(clamp(Math.floor(Math.log2(1081 / span)), 8, 16)));
+    return { url: "https://geovelo.app/fr/route/?" + q, seq, transferM,
+      gain: seq.reduce((a, c) => a + c.gain, 0), climbM: seq.reduce((a, c) => a + c.len, 0) };
   }
-
   function renderRoute() {
-    const all = climbsWithEnds();
-    const maxClimbs = Math.max(1, Math.min(all.length, ROUTE_MAX_CLIMBS));
-    routeCountEl.max = String(maxClimbs);
-    if (+routeCountEl.value > maxClimbs || routeCountEl.dataset.touched !== "1") routeCountEl.value = String(maxClimbs);
-    document.getElementById("route-count-field").style.display = maxClimbs > 1 ? "" : "none";
-    const trimmed = all.length > maxClimbs ? " (sur " + all.length + " dans la zone)" : "";
-    document.getElementById("route-count-label").textContent = routeCountEl.value + trimmed;
-
-    routeHomeBtn.disabled = !loadHome();
-    routeHomeBtn.classList.toggle("on", routeStartKind === "home");
-    routePosBtn.classList.toggle("on", routeStartKind === "pos");
-
-    const r = computeRoute();
-    const summary = document.getElementById("route-summary");
-    if (!r) {
-      summary.innerHTML = routeStartPoint() ? "Aucune côte exploitable dans cette zone." :
-        "Choisissez un point de départ : <b>chez vous</b> (à définir sur la carte) ou <b>votre position</b>.";
-      routeOpenEl.classList.add("disabled");
-      routeOpenEl.removeAttribute("href");
-      return;
-    }
-    const km = Math.round((r.climbM + r.transferM) / 100) / 10;
-    summary.innerHTML = "<b>" + r.nClimbs + " côte" + (r.nClimbs > 1 ? "s" : "") + "</b> · D+ cumulé <b>" + Math.round(r.dplus) +
-      " m</b><br>" + (r.nSteps + 2) + " points (départ, " + r.nSteps + " étape" + (r.nSteps > 1 ? "s" : "") +
-      ", arrivée) · au moins <b>~" + km.toString().replace(".", ",") + " km</b> (estimation à vol d'oiseau)";
-    routeOpenEl.classList.remove("disabled");
-    routeOpenEl.href = r.url;
+    $("route-home").disabled = !loadHome();
+    $("route-home").classList.toggle("off", !loadHome());
+    $("route-home").setAttribute("aria-pressed", routeStartKind === "home");
+    $("route-pos").setAttribute("aria-pressed", routeStartKind === "pos");
+    $("route-pick").textContent = loadHome() ? "Déplacer mon domicile sur la carte" : "Placer mon domicile sur la carte";
+    const r = computeRoute(), open = $("route-open");
+    open.classList.toggle("off", !r);
+    if (!r) { open.removeAttribute("href"); $("route-summary").textContent = "Choisis d'où tu pars : chez toi ou ta position."; return; }
+    open.href = r.url;
+    const cut = routeClimbs.length > ROUTE_MAX_CLIMBS ? " (les " + ROUTE_MAX_CLIMBS + " premières sur " + fr(routeClimbs.length) + ")" : "";
+    $("route-summary").innerHTML = "<b>" + plural(r.seq.length) + cut + ", +" + fr(r.gain) + " m de montée</b><br>Au moins " + dist(r.climbM + r.transferM) + ", liaisons à vol d'oiseau";
+    // la liste de zone reprend l'ordre de l'itineraire
+    if (view === "zone" && routeClimbs === zone.on && r.seq.length === zone.on.length) { routeClimbs = zone.on = r.seq; drawZone(); }
   }
-
-  function openRouteModal() {
-    if (!climbsWithEnds().length) { showToast("Ces côtes n'ont pas d'extrémités connues.", "error"); return; }
-    routeCountEl.dataset.touched = "0";
-    routeStartKind = loadHome() ? "home" : userPos ? "pos" : null;
+  function openRoute(climbs, loop) {
+    routeClimbs = climbs;
+    $("route-loop").checked = loop;
+    $("route-lead").textContent = climbs.length > 1 ? "Geovelo ouvre une sortie qui monte ces côtes, du bas vers le haut." : "Geovelo te mène au pied de la côte, puis jusqu'en haut.";
     if (userPos) routePos = { lng: userPos.lng, lat: userPos.lat };
-    routeModal.classList.add("open");
+    routeStartKind = loadHome() ? "home" : userPos ? "pos" : null;
+    $("route-modal").classList.add("open");
     renderRoute();
+    $("route-cancel").focus();
   }
-  function closeRouteModal() { routeModal.classList.remove("open"); }
-
-  document.getElementById("route-btn").addEventListener("click", openRouteModal);
-  document.getElementById("route-close").addEventListener("click", closeRouteModal);
-  document.getElementById("route-cancel").addEventListener("click", closeRouteModal);
-  routeModal.addEventListener("click", (e) => { if (e.target === routeModal) closeRouteModal(); });
-  routeCountEl.addEventListener("input", () => { routeCountEl.dataset.touched = "1"; renderRoute(); });
-  routeLoopEl.addEventListener("change", renderRoute);
-  routeHomeBtn.addEventListener("click", () => { routeStartKind = "home"; renderRoute(); });
-  routeOpenEl.addEventListener("click", (e) => { if (routeOpenEl.classList.contains("disabled")) e.preventDefault(); else closeRouteModal(); });
-
-  routePosBtn.addEventListener("click", () => {
-    if (userPos) { routePos = { lng: userPos.lng, lat: userPos.lat }; routeStartKind = "pos"; renderRoute(); return; }
-    if (!navigator.geolocation) { showToast("Localisation non disponible sur ce navigateur.", "error"); return; }
-    routePosBtn.disabled = true;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        routePosBtn.disabled = false;
-        routePos = { lng: pos.coords.longitude, lat: pos.coords.latitude };
-        routeStartKind = "pos";
-        renderRoute();
-      },
-      (err) => { routePosBtn.disabled = false; showToast(geoErrorMessage(err), "error"); },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
-    );
+  function closeRoute() { $("route-modal").classList.remove("open"); }
+  $("z-go").addEventListener("click", () => openRoute(zone.on, true));
+  $("f-go").addEventListener("click", () => {
+    const c = sel;
+    if (!c.bot || !c.top) { showToast("Les extrémités de cette côte sont inconnues"); return; }
+    if (c.bike) openRoute([c], false);
+    // Geovelo ne ferait pas passer un velo ici : itineraire a pied jusqu'au bas de la cote
+    else window.open("https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + c.bot.lat + "," + c.bot.lng, "_blank", "noopener");
   });
-
-  // Definir son domicile : on masque la fenetre, un toucher sur la carte le fixe (memorise ici).
+  $("route-cancel").addEventListener("click", closeRoute);
+  $("route-modal").addEventListener("click", (e) => { if (e.target === $("route-modal")) closeRoute(); });
+  $("route-loop").addEventListener("change", renderRoute);
+  $("route-home").addEventListener("click", () => { routeStartKind = "home"; renderRoute(); });
+  $("route-open").addEventListener("click", closeRoute);
+  $("route-pos").addEventListener("click", () => {
+    if (userPos) { routePos = { lng: userPos.lng, lat: userPos.lat }; routeStartKind = "pos"; renderRoute(); return; }
+    if (!navigator.geolocation) { showToast("Localisation non disponible sur ce navigateur"); return; }
+    $("route-pos").disabled = true;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      $("route-pos").disabled = false;
+      routePos = { lng: pos.coords.longitude, lat: pos.coords.latitude };
+      routeStartKind = "pos";
+      renderRoute();
+    }, (err) => { $("route-pos").disabled = false; showToast(geoError(err), true); },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  });
   function startPicking() {
     picking = true;
-    closeRouteModal();
-    pickBar.classList.add("show");
+    closeRoute();
+    document.body.classList.add("min");
+    $("pick-bar").classList.add("show");
     map.getCanvas().style.cursor = "crosshair";
   }
   function stopPicking(reopen) {
     picking = false;
-    pickBar.classList.remove("show");
+    document.body.classList.remove("min");
+    $("pick-bar").classList.remove("show");
     map.getCanvas().style.cursor = "";
-    if (reopen) { routeModal.classList.add("open"); renderRoute(); }
+    if (reopen) { $("route-modal").classList.add("open"); renderRoute(); }
   }
-  document.getElementById("route-pick").addEventListener("click", startPicking);
-  document.getElementById("pick-cancel").addEventListener("click", () => stopPicking(true));
-  map.on("click", (e) => {
-    // enregistre apres le gestionnaire de selection de cote, qui ignore le clic tant que `picking` est vrai
-    if (!picking) return;
-    saveHome({ lng: e.lngLat.lng, lat: e.lngLat.lat });
-    routeStartKind = "home";
-    stopPicking(true);
-    showToast("Domicile enregistré");
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    if (picking) stopPicking(true); else if (routeModal.classList.contains("open")) closeRouteModal();
+  $("route-pick").addEventListener("click", startPicking);
+  $("pick-cancel").addEventListener("click", () => stopPicking(true));
+
+  // --- ma position ---
+  // Reste dans le navigateur : sert a dessiner le point bleu, a centrer la carte et a mesurer les distances.
+  const locateBtn = $("locate-btn");
+  let geoWatch = null, userPos = null, userMoved = false;
+  map.on("movestart", (e) => { if (e.originalEvent) userMoved = true; });
+  function drawUserPosition() {
+    put("me", userPos ? [feat("Point", [userPos.lng, userPos.lat])] : []);
+    put("me-accuracy", userPos && userPos.accuracy < 3000 ? [feat("Polygon", [circle(userPos, userPos.accuracy)])] : []);
+  }
+  function stopLocating() {
+    if (geoWatch !== null) navigator.geolocation.clearWatch(geoWatch);
+    geoWatch = null; userPos = null;
+    locateBtn.classList.remove("on", "busy");
+    drawUserPosition();
+  }
+  function geoError(err) {
+    // les navigateurs integres a une application refusent d'office, sans proposer d'autorisation
+    if (err && err.code === 1) return "Localisation bloquée par ce navigateur. Autorise-la dans ses réglages, ou ouvre le site dans Chrome ou Safari.";
+    if (err && err.code === 3) return "Localisation trop longue, réessaie dehors ou avec le GPS activé.";
+    return "Position indisponible pour le moment.";
+  }
+  function centerOnUser() {
+    if (view === "find") { find.at = { lng: userPos.lng, lat: userPos.lat }; find.where = "de moi"; runFind(true, true); return; }
+    map.flyTo({ center: [userPos.lng, userPos.lat], zoom: Math.max(map.getZoom(), 12.5), offset: [0, -sheetNow() / 2], duration: 900 });
+  }
+  function startLocating(opts) {
+    if (!navigator.geolocation || geoWatch !== null) return;
+    locateBtn.classList.add("busy");
+    let first = true;
+    geoWatch = navigator.geolocation.watchPosition((pos) => {
+      userPos = { lng: pos.coords.longitude, lat: pos.coords.latitude, accuracy: pos.coords.accuracy };
+      locateBtn.classList.remove("busy");
+      locateBtn.classList.add("on");
+      drawUserPosition();
+      if (first && opts.center && !(opts.auto && userMoved)) centerOnUser();
+      first = false;
+    }, (err) => { stopLocating(); if (!opts.auto) showToast(geoError(err), true); },
+    { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+  }
+  locateBtn.addEventListener("click", () => {
+    if (!navigator.geolocation) { showToast("Localisation non disponible sur ce navigateur"); return; }
+    if (geoWatch !== null && userPos) {
+      // deja centree sur moi : on arrete ; sinon on recentre
+      const p = map.project([userPos.lng, userPos.lat]), box = map.getContainer();
+      if (Math.hypot(p.x - box.clientWidth / 2, p.y - (box.clientHeight - sheetNow()) / 2) < 40) { stopLocating(); showToast("Localisation désactivée"); }
+      else centerOnUser();
+    } else if (geoWatch === null) startLocating({ center: true });
   });
 
-  document.getElementById("panel-close").addEventListener("click", () => {
-    panelEl.style.display = "none";
-    updateSheetOffset();
-    map.setFilter("climbs-zone", ["in", ["get", "idx"], ["literal", []]]);
-    map.setPaintProperty("climbs-line", "line-opacity", 0.85);
+  map.on("load", async () => {
+    const h = loadHome();
+    if (h) drawHome(h);
+    if (parseHash()) openFromHash(); else refreshHome();
+    // telephone : les sources se replient derriere le bouton "i"
+    if (narrow()) setTimeout(() => document.querySelectorAll(".maplibregl-ctrl-attrib").forEach((el) => { el.classList.remove("maplibregl-compact-show"); el.removeAttribute("open"); }), 4000);
+    // Localisation DEJA autorisee pour ce site : on se centre dessus, sans rien demander.
+    // Un lien de cote partage passe avant : on montre le point sans quitter la cote.
+    try {
+      const perm = await navigator.permissions.query({ name: "geolocation" });
+      if (perm.state === "granted") startLocating({ center: !parseHash(), auto: true });
+    } catch (e) { /* permissions API indisponible : on ne fait rien */ }
   });
+
+  drawFilters();
 </script>
 </body>
 </html>
