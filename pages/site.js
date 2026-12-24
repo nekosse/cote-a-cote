@@ -24,8 +24,17 @@
 
   // --- mesure d'audience (Google Analytics) : rien n'est charge ni ecrit avant un accord explicite
   var ID = "@GA_ID@", KEY = "mesure", MONTHS_6 = 182 * 864e5, on = false;
-  // adresse sans ? ni #, titre sans nom de cote : ni la cote ouverte ni la ville cherchee ne partent.
-  var PAGE = { page_location: location.origin + location.pathname, page_title: document.title.split(" - ").pop() };
+  // Etiquettes des liens partages (?utm_source=strava) : seules gardees, puis retirees de l'adresse
+  // pour qu'un lien copie ensuite ne les transporte pas.
+  var tags = new URLSearchParams(), rest = new URLSearchParams(location.search);
+  ["utm_source", "utm_medium", "utm_campaign"].forEach(function (k) {
+    var v = rest.get(k);
+    if (v && /^[\w.-]{1,60}$/.test(v)) tags.set(k, v);
+    rest.delete(k);
+  });
+  if (/[?&]utm_/.test(location.search)) history.replaceState(history.state, "", location.pathname + (String(rest) ? "?" + rest : "") + location.hash);
+  // adresse sans le reste du ? ni le #, titre sans nom de cote : ni la cote ouverte ni la ville cherchee ne partent.
+  var PAGE = { page_location: location.origin + location.pathname + (String(tags) ? "?" + tags : ""), page_title: document.title.split(" - ").pop() };
   window.mesure = function (name, data) { if (on) window.gtag("event", name, Object.assign({}, data, PAGE)); };
   var links = document.querySelectorAll("[data-mesure]");
   if (!/^G-[A-Z0-9]+$/.test(ID)) { links.forEach(function (a) { a.hidden = true; }); return; }

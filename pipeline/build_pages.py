@@ -384,7 +384,7 @@ def build_privacy(site):
     who = f'<p>Pour toute question ou demande sur tes données : <a href="mailto:{esc(contact)}">{esc(contact)}</a>.</p>' if contact else ""
     audience = """<h2>Mesure d'audience</h2>
 <p>Avec ton accord seulement, le site utilise Google Analytics pour compter les visites et savoir quelles pages servent. Sans accord, rien n'est chargé et aucun cookie n'est posé.</p>
-<ul><li><b>Ce qui est mesuré :</b> pages vues, type d'appareil, pays ou région approximative, site d'où tu viens, et l'usage de quelques boutons, comme le téléchargement d'un GPX.</li>
+<ul><li><b>Ce qui est mesuré :</b> pages vues, type d'appareil, pays et ville approximatifs, site ou lien d'où tu viens, et l'usage de quelques boutons, comme le téléchargement d'un GPX.</li>
 <li><b>Ce qui ne part pas :</b> ta position, ton domicile, la ville cherchée et la côte ouverte.</li>
 <li><b>Destinataire :</b> Google, qui peut traiter ces données hors de l'Union européenne. La publicité est désactivée.</li>
 <li><b>Durée :</b> les cookies expirent au bout de 13 mois au plus, et ton choix t'est redemandé après 6 mois.</li></ul>
