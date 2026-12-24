@@ -88,6 +88,15 @@
   #zone h2 { font-size: 36px; }
   #zone > footer { flex: none; padding: 14px 24px 22px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
   #z-total { font-weight: 600; font-size: 18px; }
+  #trip { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #trip[hidden] { display: none; }
+  #trip > header { flex: none; padding: 20px 24px 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-bottom: 1px solid var(--line); }
+  #trip h2 { font-size: 36px; }
+  #t-prof { width: 100%; height: 84px; display: block; }
+  #t-note { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--soft); }
+  #t-note:empty { display: none; }
+  #trip > footer { flex: none; padding: 14px 24px 22px; border-top: 1px solid var(--line); display: flex; gap: 10px; }
+  #trip > footer .main { flex: 1; }
   .zrow { display: flex; align-items: center; min-height: 62px; border-radius: 12px; padding-right: 8px; }
   .zrow .pick { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
   .zrow .pick i { width: 26px; height: 26px; border: 2px solid #7c8a82; border-radius: 50%; color: #fff; font: 600 12px/22px Barlow, sans-serif; text-align: center; }
@@ -203,16 +212,18 @@
     body[data-view=find] .list-head { padding: 8px 20px 4px; border-top: 1px solid var(--line); }
     body[data-view=find] .list-head h2 { font: 600 16px/1.35 Barlow, sans-serif; }
     body[data-view=find] #side { max-height: 72dvh; height: 72dvh; }
-    body[data-view=zone] #side { height: 60dvh; }
-    body[data-view=find].min #side, body[data-view=zone].min #side { height: auto; }
+    body[data-view=zone] #side, body[data-view=trip] #side { height: 60dvh; }
+    body[data-view=find].min #side, body[data-view=zone].min #side, body[data-view=trip].min #side { height: auto; }
     body[data-view=find] #find-title { display: block; }
-    body[data-view=zone] #search { display: none; }
+    body[data-view=zone] #search, body[data-view=trip] #search { display: none; }
     #items { padding: 0 8px 16px; }
 
     #zone > header { padding: 26px 20px 12px; gap: 10px; }
-    #zone h2 { font-size: 30px; }
+    #zone h2, #trip h2 { font-size: 30px; }
+    #trip > header { padding: 26px 20px 12px; }
+    #trip > footer { padding: 12px 20px 18px; }
     #zone > footer { padding: 12px 20px 18px; }
-    #z-close { display: none; }
+    #z-close, #t-back { display: none; }
 
     #filters { left: 16px; right: 16px; top: calc(78px + env(safe-area-inset-top, 0px)); flex-wrap: nowrap; gap: 8px; }
     #tabs { flex: 1; }
@@ -310,6 +321,17 @@
       <button class="btn main" id="z-go">Enchaîner ces côtes</button>
     </footer>
   </section>
+  <section id="trip" hidden aria-label="Itinéraire">
+    <header>
+      <button class="btn small" id="t-back"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4L6.5 11l7 7"></path></svg>Retour</button>
+      <h2 id="t-title"></h2>
+      <p class="muted" id="t-sub"></p>
+      <svg class="fold" id="t-prof" viewBox="0 0 340 84" preserveAspectRatio="none" role="img" aria-label="Profil de l'itinéraire, montées en couleur"></svg>
+      <p class="fold" id="t-note"></p>
+    </header>
+    <div class="items fold" id="t-list"></div>
+    <footer><button class="btn main" id="t-save">Télécharger le GPX</button><button class="btn" id="t-send" hidden>Envoyer</button></footer>
+  </section>
 </aside>
 <main id="main">
   <div id="mapwrap">
@@ -352,17 +374,22 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="route-modal" role="dialog" aria-modal="true" aria-labelledby="route-title">
   <div class="card">
-    <h2 id="route-title">Itinéraire Geovelo</h2>
+    <h2 id="route-title">Itinéraire GPX</h2>
     <p class="muted" id="route-lead"></p>
     <div>
       <p>Départ</p>
-      <div class="seg"><button type="button" class="chip" id="route-home">Chez moi</button><button type="button" class="chip" id="route-pos">Ma position</button></div>
+      <div class="seg"><button type="button" class="chip" id="route-home">Chez moi</button><button type="button" class="chip" id="route-pos">Ma position</button><button type="button" class="chip" id="route-foot">Au pied de la côte</button></div>
       <button type="button" id="route-pick">Placer mon domicile sur la carte</button>
+    </div>
+    <div>
+      <p>Comment</p>
+      <div class="seg" id="route-how"></div>
+      <p class="note muted" id="route-how-note"></p>
     </div>
     <label class="check"><input type="checkbox" id="route-loop" checked> Revenir au point de départ</label>
     <p id="route-summary"></p>
-    <p class="note muted">Geovelo calcule le trajet et te laisse ajuster les étapes. Si rien ne s'affiche, essaie avec moins de côtes : une seule étape mal placée suffit à bloquer le calcul.</p>
-    <div class="acts"><button type="button" class="btn" id="route-cancel">Annuler</button><a class="btn main" id="route-open" target="_blank" rel="noopener">Ouvrir Geovelo</a></div>
+    <p class="note muted">Le départ et les côtes choisies sont envoyés à <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a>, un service gratuit qui calcule les trajets entre les côtes.</p>
+    <div class="acts"><button type="button" class="btn" id="route-cancel">Annuler</button><button type="button" class="btn main" id="route-open">Calculer l'itinéraire</button></div>
   </div>
 </div>
 <div id="pick-bar" role="status"><span>Touche la carte pour placer ton domicile</span><button type="button" id="pick-cancel">Annuler</button></div>
@@ -739,11 +766,14 @@
     map.addLayer({ id: "climbs-line", type: "line", ...tiles, layout: { ...round, "line-sort-key": ["get", "elev_gain_m"] },
       paint: { "line-color": byGrade, "line-width": lineWidth(0), "line-opacity": lineFade(1) } });
 
-    for (const id of ["area", "focus", "chosen", "portion", "marks", "names", "cursor", "me", "me-accuracy"])
+    for (const id of ["area", "trip", "focus", "chosen", "portion", "marks", "names", "cursor", "me", "me-accuracy"])
       map.addSource(id, { type: "geojson", data: FC(), ...(id === "focus" ? { promoteId: "idx" } : {}) });
     map.addLayer({ id: "area-fill", type: "fill", source: "area", paint: { "fill-color": GREEN, "fill-opacity": 0.1 } });
     map.addLayer({ id: "area-line", type: "line", source: "area", layout: round,
       paint: { "line-color": isSatellite() ? "#fff" : GREEN, "line-width": 3.5, "line-dasharray": [0.1, 2] } });
+    // itineraire calcule, sous les cotes qu'il enchaine
+    map.addLayer({ id: "trip-case", type: "line", source: "trip", layout: round, paint: { "line-color": "#fff", "line-width": 7 } });
+    map.addLayer({ id: "trip-line", type: "line", source: "trip", layout: round, paint: { "line-color": GREEN, "line-width": 3.6 } });
     // cotes mises en avant (resultats, zone) puis la cote ouverte
     const strong = ["boolean", ["get", "on"], false];
     map.addLayer({ id: "focus-case", type: "line", source: "focus", layout: round,
@@ -778,10 +808,10 @@
   // Quand une cote, une zone ou une recherche est en cours, le reste s'efface.
   function dimMap() {
     if (!ready) return;
-    const k = view === "zone" || view === "find" ? 0.25 : sel ? 0.4 : 1;
+    const k = view === "zone" || view === "find" || view === "trip" ? 0.25 : sel ? 0.4 : 1;
     map.setPaintProperty("climbs-line", "line-opacity", lineFade(k));
     map.setPaintProperty("climbs-case", "line-opacity", lineFade(k === 1 ? 0.8 : 0));
-    map.setLayoutProperty("climbs-label", "visibility", view === "zone" || view === "find" ? "none" : "visible");
+    map.setLayoutProperty("climbs-label", "visibility", view === "zone" || view === "find" || view === "trip" ? "none" : "visible");
     const inSel = sel ? "none" : "visible";
     map.setLayoutProperty("names", "visibility", view === "home" && !sel ? "visible" : "none");
     for (const id of ["marks-dot", "marks-num"]) map.setLayoutProperty(id, "visibility", inSel);
@@ -873,12 +903,14 @@
     view = v;
     document.body.dataset.view = v;
     document.body.classList.remove("min", "filters");
-    $("home").hidden = v === "zone" || v === "draw";
+    $("home").hidden = v === "zone" || v === "draw" || v === "trip";
+    $("trip").hidden = v !== "trip";
+    if (v !== "trip") put("trip");
     $("zone").hidden = !(v === "zone" || v === "draw");
     $("find-form").hidden = v !== "find";
     $("find-btn").setAttribute("aria-expanded", v === "find");
     $("find-btn").textContent = v === "find" ? "Fermer la recherche sur mesure" : "Trouve-moi une côte";
-    $("zone-btn").hidden = v === "zone" || v === "draw";
+    $("zone-btn").hidden = v === "zone" || v === "draw" || v === "trip";
     $("redraw").hidden = v !== "zone";
     $("hint").hidden = v !== "draw";
     $("pad").toggleAttribute("hidden", v !== "draw"); // SVG : pas de propriete `hidden`
@@ -886,7 +918,7 @@
     dimMap();
   }
   function goHome() { if (sel) closeClimb(true); setView("home"); refreshHome(); map.once("idle", refreshHome); map.triggerRepaint(); }
-  $("back").addEventListener("click", () => { if (sel) closeClimb(); else goHome(); });
+  $("back").addEventListener("click", () => { if (sel) closeClimb(); else if (view === "trip") leaveTrip(); else goHome(); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (picking) stopPicking(true);
@@ -894,6 +926,7 @@
     else if (document.body.classList.contains("filters")) document.body.classList.remove("filters");
     else if (!$("hits").hidden) $("hits").hidden = true;
     else if (sel) closeClimb();
+    else if (view === "trip") leaveTrip();
     else if (view !== "home") goHome();
   });
 
@@ -957,7 +990,7 @@
     (km == null ? "" : '<span class="km">à ' + fr(km, 1) + " km</span>") + "</button>";
 
   // clic et survol communs aux deux listes
-  for (const id of ["items", "z-list"]) {
+  for (const id of ["items", "z-list", "t-list"]) {
     $(id).addEventListener("mouseover", (e) => { const el = e.target.closest("[data-idx]"); setHover(el && !isNaN(+el.dataset.idx) ? +el.dataset.idx : null); });
     $(id).addEventListener("mouseleave", () => setHover(null));
   }
@@ -1628,7 +1661,9 @@
   // Sortie : on enchaine la cote qui rapporte le plus de denivele pour le moins de liaison,
   // jusqu'au denivele voulu (0 = toutes).
   function plan(goal, list) {
-    let left = list.filter((c) => c.bike && c.bot && c.top), here = zoneStart(), sum = 0;
+    // les cotes a pied ne sont prises d'office que s'il n'y a rien d'autre (filtre Escaliers)
+    const ok = list.filter((c) => c.bot && c.top), bikes = ok.filter((c) => c.bike);
+    let left = bikes.length ? bikes : ok, here = zoneStart(), sum = 0;
     const out = [], smallest = left.reduce((a, b) => (!a || b.gain < a.gain ? b : a), null);
     if (!goal) out.push(...left);
     while (goal && left.length && sum < goal * 0.95) {
@@ -1663,7 +1698,8 @@
     }).join("") + (rows.length > MAX ? '<p class="empty muted">Et ' + plural(rows.length - MAX) + " de moindre dénivelé, visibles sur la carte.</p>" : "");
     $("z-foot").hidden = !list.length;
     $("z-total").textContent = on.length ? plural(on.length) + ", +" + fr(on.reduce((a, c) => a + c.gain, 0)) + " m de montée" : "Aucune côte choisie";
-    $("z-note").textContent = foot ? plural(foot) + " à pied, hors de l'itinéraire vélo" : "";
+    const walk = on.some((c) => !c.bike);
+    $("z-note").textContent = walk ? "Avec des côtes à pied : l'itinéraire sera calculé à pied" : foot ? plural(foot) + " à pied, à ajouter toi-même" : "";
     $("z-go").classList.toggle("off", !on.length);
     put("focus", list.map((s) => feat("MultiLineString", s.lines, { idx: s.c.idx, avg_grade: s.c.grade, on: rank.has(s.c.idx) })).sort((a, b) => a.properties.on - b.properties.on));
     put("marks", on.length > 30 ? [] : on.map((c, i) => feat("Point", [c.bot.lng, c.bot.lat], { n: String(i + 1) })));
@@ -1673,7 +1709,6 @@
     const row = e.target.closest("[data-idx]"), c = row && known.get(+row.dataset.idx);
     if (!c) return;
     if (!e.target.closest(".pick")) { openClimb(c); return; }
-    if (!c.bike) { showToast("À pied uniquement, hors de l'itinéraire vélo"); return; }
     if (!c.bot || !c.top) { showToast("Les extrémités de cette côte sont inconnues"); return; }
     const top = $("z-list").scrollTop;
     zone.goal = null;
@@ -1682,13 +1717,13 @@
     $("z-list").scrollTop = top;
   });
 
-  // --- itineraire Geovelo ---
-  // Monte chaque cote du bas vers le haut. Lien : from=lon,lat & steps=lon,lat;lon,lat;... & to=lon,lat
-  // (format lu dans le code public de geovelo.app). Pas de plafond d'etapes cote Geovelo ; seule
-  // borne : la longueur de l'URL (~23 caracteres par etape, ~7 000 au total) -> 150 cotes max.
-  const ROUTE_MAX_CLIMBS = 150;
-  const ROUTE_MIN_GAP_M = 25; // deux etapes plus proches que ca n'en font qu'une
+  // --- itineraire et GPX ---
+  // Chaque cote est montee du bas vers le haut sur son propre trace ; BRouter (OpenStreetMap,
+  // sans cle ni compte) ne calcule que les liaisons. Service benevole : peu de demandes a la fois.
+  const ROUTER = "https://brouter.de/brouter", ROUTE_MAX_CLIMBS = 40, ROUTE_POOL = 2, ROUTE_GROUP = 10;
+  const HOW = { trekking: "Vélo tous chemins", fastbike: "Vélo de route", "hiking-mountain": "À pied" };
   const f6 = (p) => p.lng.toFixed(6) + "," + p.lat.toFixed(6);
+  let how = "trekking", trip = null, tripRun = 0, tripAbort = null;
   let routeClimbs = [], routeStartKind = null, routePos = null, picking = false, homeMarker = null;
 
   function loadHome() {
@@ -1739,68 +1774,287 @@
     return { seq, transferM: best };
   }
 
-  const routeStart = () => (routeStartKind === "home" ? loadHome() : routeStartKind === "pos" ? routePos : null);
+  const routeStart = () => (routeStartKind === "home" ? loadHome() : routeStartKind === "pos" ? routePos : routeStartKind === "foot" && routeClimbs[0] ? routeClimbs[0].bot : null);
+  const onFoot = () => routeClimbs.some((c) => !c.bike);
+  const routeHow = () => (onFoot() ? "hiking-mountain" : how);
   function computeRoute() {
     const start = routeStart();
     if (!start || !routeClimbs.length) return null;
-    const loop = $("route-loop").checked;
-    const { seq, transferM } = orderClimbs(start, routeClimbs.slice(0, ROUTE_MAX_CLIMBS), loop);
-    const wp = [];
-    for (const k of seq) wp.push(k.bot, k.top);
-    const to = loop ? start : wp.pop(); // sans retour, le dernier sommet devient l'arrivee
-    const steps = [];
-    let prev = start;
-    for (const p of wp) if (distM(prev, p) >= ROUTE_MIN_GAP_M) { steps.push(p); prev = p; }
-    while (steps.length && distM(steps[steps.length - 1], to) < ROUTE_MIN_GAP_M) steps.pop();
-    const pts = [start, ...steps, to], lngs = pts.map((p) => p.lng), lats = pts.map((p) => p.lat);
-    const center = { lng: (Math.min(...lngs) + Math.max(...lngs)) / 2, lat: (Math.min(...lats) + Math.max(...lats)) / 2 };
-    const span = Math.max(Math.max(...lngs) - Math.min(...lngs), (Math.max(...lats) - Math.min(...lats)) * 1.4, 0.004);
-    const q = new URLSearchParams({ c: f6(center), from: f6(start) });
-    if (steps.length) q.set("steps", steps.map(f6).join(";"));
-    q.set("to", f6(to));
-    q.set("z", String(clamp(Math.floor(Math.log2(1081 / span)), 8, 16)));
-    return { url: "https://geovelo.app/fr/route/?" + q, seq, transferM,
+    const { seq, transferM } = orderClimbs(start, routeClimbs.slice(0, ROUTE_MAX_CLIMBS), $("route-loop").checked);
+    return { start, seq, loop: $("route-loop").checked, how: routeHow(), transferM,
       gain: seq.reduce((a, c) => a + c.gain, 0), climbM: seq.reduce((a, c) => a + c.len, 0) };
   }
+
+  class RouteError extends Error {}
+  const answers = new Map();
+  // Itineraire passant par `points`. Rend la reponse, ou { bad: rang du point qui n'est relie a rien }.
+  async function ask(points, profile, signal) {
+    const url = ROUTER + "?" + new URLSearchParams({ lonlats: points.map(f6).join("|"), profile, alternativeidx: "0", format: "geojson" });
+    if (answers.has(url)) return answers.get(url);
+    for (let attempt = 0; ; attempt++) {
+      let text = "", ok = false, busy = false;
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 45000), relay = () => stop.abort();
+      signal.addEventListener("abort", relay);
+      try { const res = await fetch(url, { signal: stop.signal }); text = await res.text(); ok = res.ok; busy = res.status === 403 || res.status === 429; }
+      catch (e) { /* reseau coupe ou trop long : on retente une fois */ }
+      finally { clearTimeout(timer); signal.removeEventListener("abort", relay); }
+      if (signal.aborted) throw new DOMException("", "AbortError");
+      let f = null;
+      if (ok) try { f = JSON.parse(text).features[0]; } catch (e) { /* reponse inattendue */ }
+      if (f) {
+        const [head, ...rows] = f.properties.messages || [[]], iD = head.indexOf("Distance"), iW = head.indexOf("WayTags");
+        const out = { pts: f.geometry.coordinates, ways: rows.map((m) => ({ d: +m[iD] || 0, tags: " " + m[iW] + " " })) };
+        answers.set(url, out);
+        if (answers.size > 60) answers.delete(answers.keys().next().value);
+        return out;
+      }
+      // point trop loin d'une voie, ou voie coupee du reste : inutile de retenter
+      const via = /^(from|to|via(\d+))-position not mapped/.exec(text), part = /island detected for section (\d+)/.exec(text);
+      if (via) return { bad: via[1] === "from" ? 0 : via[2] ? +via[2] : points.length - 1 };
+      if (part) return { bad: Math.min(+part[1] + 1, points.length - 1) };
+      if (attempt) throw new RouteError(busy ? "Le service d'itinéraire est très demandé. Réessaie dans une minute ou deux." : "Le service d'itinéraire ne répond pas. Vérifie ta connexion ou réessaie dans un moment.");
+      await new Promise((ok) => setTimeout(ok, busy ? 6000 : 1200));
+    }
+  }
+  const runs = (line) => { let d = 0; return line.map((p, i) => (d += i ? distM(ll(line[i - 1]), ll(p)) : 0)); };
+  // indices, dans l'ordre, ou le trajet `pts` passe par chacun des points demandes
+  function passages(points, pts) {
+    const from = [];
+    let cost = pts.map((p) => distM(points[0], ll(p)));
+    for (let j = 1; j < points.length; j++) {
+      let low = Infinity, at = 0;
+      const prev = [];
+      cost = pts.map((p, i) => { if (cost[i] < low) { low = cost[i]; at = i; } prev.push(at); return low + distM(points[j], ll(p)); });
+      from.push(prev);
+    }
+    let i = cost.indexOf(Math.min(...cost));
+    const out = [i];
+    for (let j = from.length - 1; j >= 0; j--) out.unshift((i = from[j][i]));
+    return out;
+  }
+  const WRONG = (t) => t.includes(" reversedirection=yes ") && / oneway=(yes|1|true) | junction=roundabout /.test(t) && !/ oneway:bicycle=no | cycleway(:\w+)?=opposite/.test(t);
+  // Une seule demande pour une dizaine de cotes : liaisons + passage par chaque cote, ce qui dit
+  // aussi si elle se monte a contresens d'un sens unique. { bad: cote injoignable, ou null pour le depart }.
+  async function group(before, climbs, after, profile, signal) {
+    const points = [before, ...climbs.flatMap((c) => [c.bot, c.top]), ...(after ? [after] : [])];
+    const a = await ask(points, profile, signal);
+    if ("bad" in a) return { bad: a.bad ? climbs[(a.bad - 1) >> 1] || null : null };
+    const cut = passages(points, a.pts), at = runs(a.pts), links = [], wrong = climbs.map(() => 0);
+    for (let j = 0; j + 1 < points.length; j += 2) links.push(distM(points[j], points[j + 1]) < 15 ? [] : a.pts.slice(cut[j], cut[j + 1] + 1));
+    const sum = a.ways.reduce((k, w) => k + w.d, 0) || 1, k = at[at.length - 1] / sum;
+    let d = 0;
+    for (const w of a.ways) {
+      const mid = (d + w.d / 2) * k;
+      d += w.d;
+      if (WRONG(w.tags)) climbs.forEach((c, i) => { if (mid > at[cut[2 * i + 1]] && mid < at[cut[2 * i + 2]]) wrong[i] += w.d; });
+    }
+    return { links, wrong, off: distM(before, ll(a.pts[cut[0]])) };
+  }
+  async function pool(jobs, tick) {
+    const out = [];
+    let next = 0;
+    await Promise.all(Array.from({ length: ROUTE_POOL }, async () => {
+      while (next < jobs.length) { const i = next++; out[i] = await jobs[i](); tick(); }
+    }));
+    return out;
+  }
+
+  // montee d'une liaison, sans compter les ondulations de moins de 5 m (bruit du relief)
+  function climbed(L) {
+    let up = 0, low = L[0][2], high = low;
+    for (const [, , e] of L) {
+      if (e > high) high = e;
+      else if (high - e > 5 || e < low) { if (high - low > 5) up += high - low; low = high = e; }
+    }
+    return up + (high - low > 5 ? high - low : 0);
+  }
+  async function buildTrip(r, signal, progress) {
+    let seq = r.seq, links = [], wrong = [], off = 0;
+    const dropped = [], n = seq.length, end = r.loop ? r.start : null;
+    const lines = new Map(await Promise.all(seq.map(async (c) => [c, await traceOf(c)])));
+    for (const c of seq) if (!lines.get(c)) dropped.push(c);
+    for (let tries = 0; ; ) {
+      seq = seq.filter((c) => !dropped.includes(c));
+      if (!seq.length) throw new RouteError(n > 1 ? "Aucune de ces côtes n'est joignable depuis ce départ." : "Cette côte n'est pas joignable depuis ce départ.");
+      const jobs = [];
+      for (let i = 0; i < seq.length; i += ROUTE_GROUP) {
+        const part = seq.slice(i, i + ROUTE_GROUP), last = i + ROUTE_GROUP >= seq.length;
+        jobs.push(() => group(i ? seq[i - 1].top : r.start, part, last ? end : null, r.how, signal));
+      }
+      let done = 0;
+      const parts = await pool(jobs, () => progress(++done / jobs.length));
+      const bad = parts.filter((p) => "bad" in p);
+      if (!bad.length) { links = parts.flatMap((p) => p.links); wrong = parts.flatMap((p) => p.wrong); off = parts[0].off; break; }
+      if (bad.some((p) => !p.bad)) throw new RouteError("Ce départ est trop loin d'une route ou d'un chemin.");
+      if (++tries > 6) throw new RouteError("Trop de côtes sont injoignables ici. Retires-en quelques-unes ou essaie à pied.");
+      for (const p of bad) dropped.push(p.bad);
+    }
+    const oneway = r.how === "hiking-mountain" ? [] : seq.filter((c, i) => wrong[i] > 20);
+    // assemblage : liaison, cote, liaison... les altitudes des liaisons sont recalees sur celles des cotes
+    const pts = [], climbs = [];
+    let km = 0, up = 0;
+    const add = (p) => {
+      const q = pts[pts.length - 1];
+      if (q) { const d = distM(ll(q), ll(p)); if (d < 0.5) return; km += d; }
+      pts.push([p[0], p[1], p[2], km]);
+    };
+    // trace de la cote avec un point tous les 20 m au plus, pour garder toutes ses altitudes
+    const dense = (line) => line.flatMap((p, i) => {
+      if (!i) return [p];
+      const q = line[i - 1], k = Math.ceil(distM(ll(q), ll(p)) / 20) || 1;
+      return Array.from({ length: k }, (_, j) => [q[0] + ((p[0] - q[0]) * (j + 1)) / k, q[1] + ((p[1] - q[1]) * (j + 1)) / k]);
+    });
+    const shape = seq.map((c) => {
+      const line = dense(lines.get(c)), at = runs(line), all = at[at.length - 1] || 1;
+      return line.map((p, i) => [p[0], p[1], elev(c, Math.min(1, at[i] / all))]);
+    });
+    links.forEach((l, i) => {
+      const L = l.map((p) => p.slice());
+      L.forEach((p, k) => { if (!Number.isFinite(p[2])) p[2] = k ? L[k - 1][2] : (shape[i] || shape[i - 1])[0][2]; });
+      if (L.length) {
+        const at = runs(L), all = at[at.length - 1] || 1, prev = shape[i - 1], next = shape[i];
+        const a = prev ? prev[prev.length - 1][2] - L[0][2] : 0, b = next ? next[0][2] - L[L.length - 1][2] : 0;
+        L.forEach((p, k) => add((L[k] = [p[0], p[1], p[2] + a + ((b - a) * at[k]) / all])));
+        up += climbed(L);
+      }
+      if (shape[i]) { const from = pts.length ? km : 0; shape[i].forEach(add); climbs.push({ c: seq[i], from, to: km }); }
+    });
+    return { ...r, seq, pts, climbs, km, off, dropped, oneway, up: Math.round(up + seq.reduce((a, c) => a + c.gain, 0)) };
+  }
+
+  function drawTrip() {
+    const t = trip, note = [];
+    $("t-title").textContent = dist(Math.round(t.km));
+    $("t-sub").textContent = "+" + fr(t.up) + " m environ, " + plural(t.seq.length) + ", " + HOW[t.how].toLowerCase();
+    if (t.off > 200) note.push("Aucune voie au point de départ : la trace commence à " + dist(Math.round(t.off / 10) * 10) + " de là.");
+    if (t.dropped.length) note.push((t.dropped.length > 1 ? "Côtes écartées, injoignables" : "Côte écartée, injoignable") + " : " + t.dropped.map((c) => c.name).join(", ") + ".");
+    if (t.oneway.length) note.push("Attention, sens unique possible en montant : " + t.oneway.map((c) => c.name).join(", ") + ".");
+    const loose = t.how === "fastbike" ? t.seq.filter((c) => ["gravel", "dirt"].includes(catOf(c))) : [];
+    if (loose.length) note.push("Non goudronné : " + loose.map((c) => c.name).join(", ") + ".");
+    $("t-note").textContent = note.join(" ");
+    $("t-list").innerHTML = t.climbs.map((k) => itemHtml(k.c, null, "au km " + fr(k.from / 1000, 1))).join("");
+    // profil : toute la sortie en vert clair, les montees dans leur couleur de pente
+    const W = 340, H = 84, N = 340, es = t.pts.map((p) => p[2]), lo = Math.min(...es), span = Math.max(40, Math.max(...es) - lo);
+    const xy = [];
+    for (let i = 0, k = 0; i <= N; i++) {
+      const d = (i / N) * t.km;
+      while (k < t.pts.length - 2 && t.pts[k + 1][3] < d) k++;
+      const a = t.pts[k], b = t.pts[k + 1] || a, u = b[3] > a[3] ? clamp((d - a[3]) / (b[3] - a[3]), 0, 1) : 0;
+      xy.push([(i / N) * W, H - 6 - ((a[2] + (b[2] - a[2]) * u - lo) / span) * (H - 14)]);
+    }
+    const area = (P) => "M" + P[0][0].toFixed(1) + " " + H + "L" + P.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + "L" + P[P.length - 1][0].toFixed(1) + " " + H + "Z";
+    $("t-prof").innerHTML = '<path d="' + area(xy) + '" fill="#c9d6cf"/>' + t.climbs.map((k) => {
+      const P = xy.slice(Math.floor((k.from / t.km) * N), Math.ceil((k.to / t.km) * N) + 1);
+      return P.length > 1 ? '<path d="' + area(P) + '" fill="' + tone(k.c.grade) + '"/>' : "";
+    }).join("");
+    put("trip", [feat("LineString", t.pts.map((p) => [p[0], p[1]]))]);
+    put("area"); put("names");
+    put("focus", t.climbs.map((k) => feat("LineString", k.c.line, { idx: k.c.idx, avg_grade: k.c.grade, on: true })));
+    put("marks", t.seq.map((c, i) => feat("Point", [c.bot.lng, c.bot.lat], { n: String(i + 1) })));
+  }
+  function showTrip(t) {
+    const from = view, climb = sel;
+    if (sel) closeClimb(true);
+    trip = t;
+    t.back = from === "zone" ? () => { setView("zone"); put("area", [feat("Polygon", [[...zone.poly, zone.poly[0]]])]); drawZone(); fitPoints(zone.poly); }
+      : () => { goHome(); if (climb) openClimb(climb); };
+    setView("trip");
+    drawTrip();
+    $("t-send").hidden = !canSend();
+    $("t-list").scrollTop = 0;
+    fitPoints(t.pts.map((p) => [p[0], p[1]]));
+  }
+  function leaveTrip() { const back = trip && trip.back; trip = null; (back || goHome)(); }
+  $("t-back").addEventListener("click", leaveTrip);
+  $("t-list").addEventListener("click", (e) => { const el = e.target.closest("[data-idx]"); if (el) openClimb(known.get(+el.dataset.idx)); });
+
+  function gpxFile(t) {
+    const one = t.seq.length === 1, title = one ? t.seq[0].name : plural(t.seq.length) + ", " + dist(Math.round(t.km));
+    const at = (lng, lat) => 'lat="' + lat.toFixed(6) + '" lon="' + lng.toFixed(6) + '"';
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Côte à côte" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+      "<metadata><name>" + esc(title) + '</name><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>\n' +
+      t.climbs.map(({ c }, i) => "<wpt " + at(c.bot.lng, c.bot.lat) + "><ele>" + elev(c, 0).toFixed(1) + "</ele><name>" + esc((one ? "" : i + 1 + ". ") + c.name) + "</name><desc>" + esc(summary(c)) + "</desc></wpt>\n").join("") +
+      "<trk><name>" + esc(title) + "</name><trkseg>\n" + t.pts.map((p) => "<trkpt " + at(p[0], p[1]) + "><ele>" + p[2].toFixed(1) + "</ele></trkpt>\n").join("") + "</trkseg></trk>\n</gpx>\n";
+    const slug = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+    return new File([xml], "cote-a-cote-" + slug + ".gpx", { type: "application/gpx+xml" });
+  }
+  // feuille de partage du telephone, quand elle accepte ce type de fichier
+  function canSend() {
+    try { return matchMedia("(pointer: coarse)").matches && navigator.canShare({ files: [new File([""], "a.gpx", { type: "application/gpx+xml" })] }); } catch (e) { return false; }
+  }
+  $("t-save").addEventListener("click", () => {
+    const f = gpxFile(trip), a = document.createElement("a");
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  });
+  $("t-send").addEventListener("click", () => navigator.share({ files: [gpxFile(trip)] }).catch(() => { /* partage annule */ }));
+
+  function stopTrip() { tripRun++; if (tripAbort) tripAbort.abort(); tripAbort = null; $("route-open").textContent = "Calculer l'itinéraire"; }
+  $("route-open").addEventListener("click", async () => {
+    const r = computeRoute();
+    if (!r || tripAbort) return;
+    const run = ++tripRun, open = $("route-open");
+    tripAbort = new AbortController();
+    open.classList.add("off");
+    open.textContent = "Calcul en cours";
+    try {
+      const t = await buildTrip(r, tripAbort.signal, (p) => { if (run === tripRun) open.textContent = "Calcul en cours, " + Math.round(p * 100) + " %"; });
+      if (run !== tripRun) return;
+      closeRoute();
+      showTrip(t);
+    } catch (e) {
+      if (run !== tripRun) return;
+      stopTrip(); renderRoute();
+      $("route-summary").textContent = e instanceof RouteError ? e.message : "Les côtes n'ont pas pu être chargées. Vérifie ta connexion puis réessaie.";
+    }
+  });
+
   function renderRoute() {
+    stopTrip(); // un reglage change : le calcul en cours ne vaut plus
     $("route-home").disabled = !loadHome();
     $("route-home").classList.toggle("off", !loadHome());
-    $("route-home").setAttribute("aria-pressed", routeStartKind === "home");
-    $("route-pos").setAttribute("aria-pressed", routeStartKind === "pos");
+    for (const k of ["home", "pos", "foot"]) $("route-" + k).setAttribute("aria-pressed", routeStartKind === k);
     $("route-pick").textContent = loadHome() ? "Déplacer mon domicile sur la carte" : "Placer mon domicile sur la carte";
-    const r = computeRoute(), open = $("route-open");
-    open.classList.toggle("off", !r);
-    if (!r) { open.removeAttribute("href"); $("route-summary").textContent = "Choisis d'où tu pars : chez toi ou ta position."; return; }
-    open.href = r.url;
+    $("route-how").innerHTML = Object.entries(HOW).map(([k, l]) => '<button type="button" class="chip" data-how="' + k + '" aria-pressed="' + (routeHow() === k) + '"' + (onFoot() && k !== "hiking-mountain" ? " disabled" : "") + ">" + l + "</button>").join("");
+    $("route-how-note").textContent = onFoot() ? "Ta sélection contient une côte à pied uniquement." : "";
+    const r = computeRoute();
+    $("route-open").classList.toggle("off", !r);
+    if (!r) { $("route-summary").textContent = "Choisis d'où tu pars."; return; }
     const cut = routeClimbs.length > ROUTE_MAX_CLIMBS ? " (les " + ROUTE_MAX_CLIMBS + " premières sur " + fr(routeClimbs.length) + ")" : "";
-    $("route-summary").innerHTML = "<b>" + plural(r.seq.length) + cut + ", +" + fr(r.gain) + " m de montée</b><br>Au moins " + dist(r.climbM + r.transferM) + ", liaisons à vol d'oiseau";
-    // la liste de zone reprend l'ordre de l'itineraire
-    if (view === "zone" && routeClimbs === zone.on && r.seq.length === zone.on.length) { routeClimbs = zone.on = r.seq; drawZone(); }
+    $("route-summary").innerHTML = "<b>" + plural(r.seq.length) + cut + ", +" + fr(r.gain) + " m de montée</b><br>Au moins " + dist(Math.round(r.climbM + r.transferM)) + ", la distance exacte vient avec le calcul";
+    // la liste de zone reprend l'ordre de l'itineraire ; le pied de la premiere cote reste le depart
+    if (view === "zone" && routeStartKind !== "foot" && routeClimbs === zone.on && r.seq.length === zone.on.length) { routeClimbs = zone.on = r.seq; drawZone(); }
   }
   function openRoute(climbs, loop) {
     routeClimbs = climbs;
     $("route-loop").checked = loop;
-    $("route-lead").textContent = climbs.length > 1 ? "Geovelo ouvre une sortie qui monte ces côtes, du bas vers le haut." : "Geovelo te mène au pied de la côte, puis jusqu'en haut.";
+    $("route-lead").textContent = climbs.length > 1 ? "Une trace qui monte ces côtes, du bas vers le haut, à suivre sur ta montre ou ton GPS." : "Une trace jusqu'au pied de la côte, puis jusqu'en haut, à suivre sur ta montre ou ton GPS.";
     if (userPos) routePos = { lng: userPos.lng, lat: userPos.lat };
-    routeStartKind = loadHome() ? "home" : userPos ? "pos" : null;
+    $("route-foot").textContent = climbs.length > 1 ? "Au pied de la 1re côte" : "Au pied de la côte";
+    // chez soi ou ma position si c'est a cote, sinon on part de la premiere cote
+    const near = (p) => p && climbs[0] && distM(p, climbs[0].bot) < 40000;
+    routeStartKind = near(loadHome()) ? "home" : near(userPos) ? "pos" : "foot";
     $("route-modal").classList.add("open");
     renderRoute();
     $("route-cancel").focus();
   }
-  function closeRoute() { $("route-modal").classList.remove("open"); }
+  function closeRoute() { stopTrip(); $("route-modal").classList.remove("open"); }
   $("z-go").addEventListener("click", () => openRoute(zone.on, true));
   $("f-go").addEventListener("click", () => {
     const c = sel;
     if (!c.bot || !c.top) { showToast("Les extrémités de cette côte sont inconnues"); return; }
-    if (c.bike) openRoute([c], false);
-    // Geovelo ne ferait pas passer un velo ici : itineraire a pied jusqu'au bas de la cote
-    else window.open("https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + c.bot.lat + "," + c.bot.lng, "_blank", "noopener");
+    openRoute([c], false);
   });
   $("route-cancel").addEventListener("click", closeRoute);
   $("route-modal").addEventListener("click", (e) => { if (e.target === $("route-modal")) closeRoute(); });
   $("route-loop").addEventListener("change", renderRoute);
   $("route-home").addEventListener("click", () => { routeStartKind = "home"; renderRoute(); });
-  $("route-open").addEventListener("click", closeRoute);
+  $("route-foot").addEventListener("click", () => { routeStartKind = "foot"; renderRoute(); });
+  $("route-how").addEventListener("click", (e) => { if (e.target.dataset.how) { how = e.target.dataset.how; renderRoute(); } });
   $("route-pos").addEventListener("click", () => {
     if (userPos) { routePos = { lng: userPos.lng, lat: userPos.lat }; routeStartKind = "pos"; renderRoute(); return; }
     if (!navigator.geolocation) { showToast("Localisation non disponible sur ce navigateur"); return; }
