@@ -10,6 +10,7 @@ from pyproj import Transformer
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
 
+from network import STEP_HEIGHT
 from slope_map import DEFAULT_THRESHOLDS, UNNAMED_LABELS, _encode_surface, color_for_slope, slope_bin
 
 STEP = 10.0  # m entre deux points du profil de travail
@@ -26,12 +27,18 @@ PARAMS = {
     "max_flat": 500.0,       # m sans nouveau point haut avant de couper
     "trim_grade": 0.02,      # les approches plus plates que ca sont rognees
     "gain_noise": 2.0,       # m : une ondulation plus petite ne compte pas dans le D+
-    "min_gain_trail": 50.0,  # m, sentiers et pistes sans nom : sinon ils noient les routes en montagne
+    "min_gain_trail": 30.0,  # m, sentiers et pistes sans nom : sinon ils noient les routes en montagne
+    # Escaliers : 15 m minimum aussi (min_gain), mais sans longueur minimale
+    "stairs_landing": 30.0,  # m, palier ou bout de chemin entre deux volees d'un meme escalier
+    "stairs_share": 0.6,  # part de la longueur en marches : sinon c'est un sentier avec quelques marches
+    "stairs_min_grade": 10.0,  # %, en dessous l'altitude ou le trace est douteux
+    "stairs_max_grade": 120.0,
     "max_unrideable": 0.2,   # part du trace non cyclable au-dela de laquelle la cote ne l'est pas
     "max_trail_grade": 20.0,  # %, moyenne au-dela de laquelle un sentier n'est plus cyclable
     "parallel_dist": 19.0,   # m
     "parallel_share": 0.6,
 }
+LABELS = {**UNNAMED_LABELS, "steps": "Escalier", "pedestrian": "Chemin piéton"}
 PATHS = {"path", "track", "footway", "bridleway", "steps", "pedestrian"}
 CORE = {"primary", "secondary", "tertiary", "residential", "unclassified", "living_street"}
 
@@ -133,7 +140,7 @@ def _describe(points, owner, dist, a, b, ways):
     names, kinds, surfaces = defaultdict(float), defaultdict(float), defaultdict(float)
     unrideable = 0.0
     for w, length in zip(own, np.diff(edge)):
-        highway, name, ref, surface, _, rideable = ways[w]
+        highway, name, ref, surface, _, rideable, _ = ways[w]
         unrideable += 0 if rideable else length
         kinds[highway] += length
         if name:
@@ -146,7 +153,7 @@ def _describe(points, owner, dist, a, b, ways):
     if names:
         name = max(names, key=names.get)
     else:
-        name = UNNAMED_LABELS.get(kind, "Route")
+        name = LABELS.get(kind, "Route")
         name += "" if name.endswith("sans nom") else " sans nom"
     trail = not names and kind in PATHS
     return name, kind, trail, _encode_surface(surfaces, b - a), unrideable / (b - a), xy
@@ -180,12 +187,94 @@ def _drop_parallel(climbs, p):
     return kept
 
 
+def _stairs(points, owner, ways, p):
+    """Escaliers d'un trace : volees qui se suivent, separees par de courts paliers.
+
+    Le denivele vient du nombre de marches quand OSM le donne : l'altitude des noeuds,
+    trop grossiere sur quelques metres, en perd souvent la moitie."""
+    steps = np.array([ways[w][0] == "steps" for w in owner[1:]])
+    if not steps.any():
+        return []
+    length = np.hypot(*np.diff(points[:, :2], axis=0).T)
+    dist = np.r_[0, np.cumsum(length)]
+    flights = []  # [debut, fin] (points) de chaque volee : une voie OSM
+    for k in np.flatnonzero(steps):
+        if flights and flights[-1][1] == k and owner[flights[-1][1]] == owner[k + 1]:
+            flights[-1][1] = k + 1
+        else:
+            flights.append([k, k + 1])
+    groups = []
+    for f in flights:
+        if groups and dist[f[0]] - dist[groups[-1][-1][1]] <= p["stairs_landing"]:
+            groups[-1].append(f)
+        else:
+            groups.append([f])
+    out = []
+    for g in groups:
+        a, b = g[0][0], g[-1][1]
+        way = "up" if points[b, 2] >= points[a, 2] else "down"
+        rise, count, counted, total = np.zeros(b - a), 0.0, 0.0, 0.0
+        for i, j in g:
+            w, run = ways[owner[j]], length[i:j]
+            dz = points[j, 2] - points[i, 2]
+            total += run.sum()
+            if w[6] and run.sum() > 0:
+                sign = np.sign(dz) if abs(dz) > 0.5 else (1 if way == "up" else -1)
+                rise[i - a:j - a] = sign * w[6] * STEP_HEIGHT * run
+                count += w[6] * run.sum()
+                counted += run.sum()
+            else:
+                rise[i - a:j - a] = np.diff(points[i:j + 1, 2])
+        z = np.r_[0, np.cumsum(rise)]
+        gain, run = abs(z[-1]), dist[b] - dist[a]
+        if total < p["stairs_share"] * run:
+            continue
+        if gain < p["min_gain"] or not p["stairs_min_grade"] <= 100 * gain / run <= p["stairs_max_grade"]:
+            continue
+        xy, d = points[a:b + 1, :2], dist[a:b + 1] - dist[a]
+        if z[-1] < 0:
+            xy, z, d = xy[::-1], z[::-1], d[-1] - d[::-1]
+        z = z - z[0] + min(points[a, 2], points[b, 2])
+        names = defaultdict(float)
+        for i, j in g:
+            names[ways[owner[j]][1]] += length[i:j].sum()
+        name = max((n for n in names if n), key=names.get, default="")
+        m = np.linspace(0, run, 20)
+        ele = np.interp(m, d, z)
+        surfaces = defaultdict(float)
+        for i, j in g:
+            surfaces[ways[owner[j]][3]] += length[i:j].sum()
+        out.append({
+            "bike": False, "name": name or "Escalier sans nom", "kind": "steps", "trail": not name,
+            "surface": _encode_surface(surfaces, run), "xy": xy, "length": run, "gain": gain,
+            "grade": float(100 * gain / run), "ele": ele, "grades": 100 * np.abs(np.diff(ele)) / (m[1] - m[0]),
+            # nombre affiche seulement s'il couvre presque tout l'escalier
+            "steps": round(count) if counted >= 0.8 * total else 0,
+        })
+    return out
+
+
+def _without_stairs(climbs, stairs, p):
+    """Retire les sentiers qui ne sont en fait que l'escalier deja retenu."""
+    if not stairs:
+        return climbs
+    tree = cKDTree(np.vstack([_every(s["xy"], 5) for s in stairs]))
+    return [c for c in climbs if c["bike"] or (tree.query(_every(c["xy"], 10))[0] < 8).mean() < p["parallel_share"]]
+
+
+def _every(xy, step):
+    d = np.r_[0, np.cumsum(np.hypot(*np.diff(xy, axis=0).T))]
+    m = np.linspace(0, d[-1], max(2, int(d[-1] / step) + 1))
+    return np.column_stack([np.interp(m, d, xy[:, 0]), np.interp(m, d, xy[:, 1])])
+
+
 def find_climbs(network, params=None):
     p = {**PARAMS, **(params or {})}
-    ways, found = network["ways"], []
+    ways, found, stairs = network["ways"], [], []
     structure = np.array([w[4] for w in ways], bool)
     is_path = np.array([w[0] in PATHS for w in ways], bool)
     for points, owner in network["strokes"]:
+        stairs += _stairs(points, owner, ways, p)
         if np.ptp(points[:, 2]) < p["min_gain"]:
             continue
         prof = _stroke_profile(points, owner, structure, is_path, p)
@@ -212,7 +301,9 @@ def find_climbs(network, params=None):
                         "length": length, "gain": _gain(Z[a:b + 1], p["gain_noise"]), "grade": grade,
                         "ele": ele, "grades": 100 * np.abs(np.diff(ele)) / (m[1] - m[0]),
                     })
-    return [c for c in _drop_parallel(found, p) if not c["trail"] or c["gain"] >= p["min_gain_trail"]]
+    climbs = [c for c in _drop_parallel(found, p) if not c["trail"] or c["gain"] >= p["min_gain_trail"]]
+    stairs = _drop_parallel(stairs, p)
+    return _without_stairs(climbs, stairs, p) + stairs
 
 
 def to_features(climbs, bounds=None):
@@ -232,6 +323,7 @@ def to_features(climbs, bounds=None):
                 "idx": len(out), "name": c["name"], "avg_grade": round(c["grade"], 1),
                 "length_m": round(c["length"]), "elev_gain_m": round(c["gain"]), "surface": c["surface"],
                 "bike": int(c["bike"]),
+                **({"steps": c["steps"]} if c["kind"] == "steps" and "steps" in c else {}),
                 "profile": ",".join(f"{v:.1f}" for v in c["ele"]),
                 "profile_grades": ",".join(str(slope_bin(g, DEFAULT_THRESHOLDS)) for g in c["grades"]),
                 "color": color_for_slope(round(c["grade"], 1), DEFAULT_THRESHOLDS),

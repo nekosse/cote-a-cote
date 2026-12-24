@@ -18,6 +18,9 @@ from pyproj import Transformer
 from slope_map import infer_surface, is_bike_relevant
 
 SKIPPED_SERVICES = {"driveway", "parking_aisle", "drive-through"}
+SKIPPED_FOOTWAYS = {"sidewalk", "crossing", "traffic_island", "access_aisle"}
+FOOT_HIGHWAYS = {"path", "track", "footway", "pedestrian", "steps", "bridleway"}
+STEP_HEIGHT = 0.165  # m, hauteur moyenne d'une marche
 BEARING_DIST = 15.0  # distance sur laquelle on mesure la direction d'une voie au carrefour
 MAX_TURN = 120.0
 MIN_SCORE = -0.5
@@ -25,22 +28,33 @@ MIN_RIDEABLE_RUN = 200.0  # m
 
 
 def _keep(t):
-    highway, bicycle = t.get("highway"), t.get("bicycle")
-    if not highway or t.get("area") == "yes" or not is_bike_relevant(highway, bicycle):
+    """Voies utiles a velo ou a pied (course, trail)."""
+    highway, bicycle, foot = t.get("highway"), t.get("bicycle"), t.get("foot")
+    if not highway or t.get("area") == "yes":
         return False
-    if bicycle in ("yes", "designated", "permissive"):
+    bike_ok = is_bike_relevant(highway, bicycle)
+    if bike_ok and bicycle in ("yes", "designated", "permissive"):
         return True
-    return t.get("service") not in SKIPPED_SERVICES and t.get("access") not in ("private", "no")
+    if t.get("service") in SKIPPED_SERVICES:
+        return False
+    allowed = t.get("access") not in ("private", "no")
+    if bike_ok:
+        return allowed
+    if foot in ("no", "private", "use_sidepath") or t.get("footway") in SKIPPED_FOOTWAYS:
+        return False
+    return highway in FOOT_HIGHWAYS and (allowed or foot in ("yes", "designated", "permissive"))
 
 
 def _rideable(t):
     """Voie praticable a velo (VTT compris), d'apres les balises de difficulte OSM.
     Les autres restent dans les donnees : elles servent a pied (course, trail)."""
     highway, bicycle = t.get("highway"), t.get("bicycle")
-    if highway == "steps" or bicycle == "dismount":
+    if highway == "steps" or bicycle in ("dismount", "no"):
         return False
     if bicycle in ("yes", "designated", "permissive"):
         return True
+    if highway in ("footway", "pedestrian", "bridleway"):
+        return False
     mtb = t.get("mtb:scale", "")[:1]
     if mtb.isdigit():
         return int(mtb) <= 2
@@ -65,6 +79,7 @@ def read_ways(pbf):
         ways.append({
             "id": w.id, "highway": highway, "name": t.get("name", ""), "ref": t.get("ref", ""),
             "surface": (t.get("surface") or "").strip() or infer_surface(highway, t.get("tracktype", "")),
+            "step_count": t.get("step_count", "") if highway == "steps" else "",
             "structure": _structure(t), "rideable": _rideable(t), "ring": t.get("junction") in ("roundabout", "circular"),
         })
         refs.append(np.fromiter((n.ref for n in w.nodes), np.int64))
@@ -95,8 +110,18 @@ def read_ways(pbf):
         idx = idx[np.r_[True, np.diff(idx) != 0]] if len(idx) else idx
         if len(idx) > 1:
             w["nodes"] = idx.tolist()
+            w["steps_per_m"] = _steps_per_m(w["step_count"], np.hypot(np.diff(x[idx]), np.diff(y[idx])).sum())
             out.append(w)
     return out, np.asarray(x), np.asarray(y), z
+
+
+def _steps_per_m(count, length):
+    """Marches par metre au sol, 0 si le nombre est absent ou invraisemblable (saisie
+    fausse, ou marches comptees sur une autre longueur)."""
+    if not count.isdigit() or length <= 0:
+        return 0.0
+    per_m = int(count) / length
+    return per_m if 0.5 <= per_m <= 8 else 0.0
 
 
 def _bearing(nodes, x, y):
@@ -156,10 +181,16 @@ def build_strokes(ways, x, y):
     for here in ends.values():
         if len(here) < 2:
             continue
-        if len(here) == 2:  # simple changement de voie OSM : toujours la meme route (lacet compris)
-            a, b = here
-            if a[0] != b[0]:
-                link[a], link[b] = b, a
+        # simple changement de voie OSM : toujours la meme route (lacet compris). Un chemin a
+        # pied qui debouche dans un lacet ne doit pas couper la route : on relie d'abord les
+        # deux seules voies cyclables du carrefour.
+        rideable = [h for h in here if ways[edges[h[0]][0]]["rideable"]]
+        for pair in (here, rideable):
+            if len(pair) == 2 and pair[0][0] != pair[1][0]:
+                link[pair[0]], link[pair[1]] = pair[1], pair[0]
+                here = [h for h in here if h not in pair]
+                break
+        if len(here) < 2:
             continue
         bearing = [_bearing(edges[i][1] if e == 0 else edges[i][1][::-1], x, y) for i, e in here]
         pairs = []
@@ -230,9 +261,10 @@ def load_network(pbf):
             ns = ns[1:] if nodes and nodes[-1] == ns[0] else ns
             nodes += ns
             owner += [wi] * len(ns)
-        if len(nodes) < 2 or np.ptp(z[nodes]) < 5:
+        stairs = any(ways[wi]["highway"] == "steps" for wi, _ in path)
+        if len(nodes) < 2 or (np.ptp(z[nodes]) < 5 and not stairs):
             continue  # plat de bout en bout : aucune cote possible, inutile de le stocker
         points = np.column_stack([x[nodes], y[nodes], z[nodes]])
         strokes += split_rideable(points, np.array(owner, np.int32), rideable)
-    keep = ("highway", "name", "ref", "surface", "structure", "rideable")
+    keep = ("highway", "name", "ref", "surface", "structure", "rideable", "steps_per_m")
     return {"ways": [tuple(w[k] for k in keep) for w in ways], "strokes": strokes}

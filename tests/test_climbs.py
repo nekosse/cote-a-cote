@@ -8,7 +8,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "pipeline"))
 from detect import find_climbs, to_features  # noqa: E402
-from network import _rideable, load_network, split_rideable  # noqa: E402
+from network import _keep, _rideable, load_network, split_rideable  # noqa: E402
 
 
 def climbs(name):
@@ -59,7 +59,7 @@ class ProfilsSynthetiques(unittest.TestCase):
             for _ in range(int(length / 50)):
                 x.append(x[-1] + 50)
                 z.append(z[-1] + 50 * grade / 100)
-        ways = [(*way, "", "asphalt", False, rideable), ("tertiary", "Pont", "", "asphalt", True, True)]
+        ways = [(*way, "", "asphalt", False, rideable, 0.0), ("tertiary", "Pont", "", "asphalt", True, True, 0.0)]
         owner = np.array([1 if any(a <= v <= b for a, b in structure) else 0 for v in x])
         pts = np.column_stack([np.array(x) + 6e5, np.full(len(x), 6.7e6), z])
         return find_climbs({"ways": ways, "strokes": [(pts, owner)]})
@@ -81,8 +81,8 @@ class ProfilsSynthetiques(unittest.TestCase):
         for c in found:
             self.assertLess(c["gain"], 50)
 
-    def test_sentier_sans_nom_garde_a_partir_de_50_m(self):
-        small, big = ((500, 0), (500, 6), (500, 0)), ((500, 0), (1200, 6), (500, 0))
+    def test_sentier_sans_nom_garde_a_partir_de_30_m(self):
+        small, big = ((500, 0), (400, 6), (500, 0)), ((500, 0), (700, 6), (500, 0))
         self.assertEqual(self.detect(*small, way=("path", "")), [])
         self.assertEqual(len(self.detect(*small, way=("path", "Sentier du Lac"))), 1)
         self.assertEqual(len(self.detect(*small, way=("residential", ""))), 1)
@@ -116,6 +116,47 @@ class ProfilsSynthetiques(unittest.TestCase):
         self.assertEqual(cut([0] * 21 + [1] * 20), [21, 21])  # coupe, le point de jonction est partage
         self.assertEqual(cut([0] * 19 + [1] * 2 + [0] * 20), [41])  # 100 m de sentier ne coupent pas
         self.assertEqual(cut([0] * 2 + [1] * 39), [41])
+
+    def stairs(self, flights, per_m=3.0):
+        """flights : (longueur, denivele OSM, escalier ?)"""
+        x, z, owner = [0.0], [100.0], [1]
+        for length, dz, is_stairs in flights:
+            x.append(x[-1] + length)
+            z.append(z[-1] + dz)
+            owner.append(0 if is_stairs else 1)
+        ways = [("steps", "Escalier A", "", "", False, False, per_m), ("footway", "", "", "", False, False, 0.0)]
+        pts = np.column_stack([np.array(x) + 6e5, np.full(len(x), 6.7e6), z])
+        return [c for c in find_climbs({"ways": ways, "strokes": [(pts, np.array(owner))]}) if c["kind"] == "steps"]
+
+    def test_escalier_mesure_par_ses_marches(self):
+        # 40 m a 3 marches/m = 120 marches = 19,8 m, alors que l'altitude OSM n'en voit que 9
+        for sign in (1, -1):
+            found = self.stairs([(50, 0, False), (40, 9 * sign, True), (50, 0, False)])
+            self.assertEqual([(c["steps"], round(c["gain"], 1)) for c in found], [(120, 19.8)])
+            self.assertGreater(found[0]["ele"][-1], found[0]["ele"][0])
+
+    def test_escaliers_de_moins_de_15_m_ecartes(self):
+        self.assertEqual(self.stairs([(25, 12, True)]), [])
+        self.assertEqual(self.stairs([(40, 9, True)], per_m=0.0), [])
+
+    def test_volees_successives_regroupees(self):
+        near, far = [(20, 8, True), (10, 0, False), (20, 8, True)], [(20, 8, True), (80, 0, False), (20, 8, True)]
+        self.assertEqual([c["steps"] for c in self.stairs(near)], [120])
+        self.assertEqual(self.stairs(far), [])
+
+    def test_sentier_avec_quelques_marches_n_est_pas_un_escalier(self):
+        self.assertEqual(self.stairs([(15, 5, True), (28, 3, False)] * 5), [])
+
+    def test_voies_a_pied(self):
+        for tags, expected in [
+            ({"highway": "footway"}, True), ({"highway": "steps"}, True), ({"highway": "path", "bicycle": "no"}, True),
+            ({"highway": "footway", "footway": "sidewalk"}, False), ({"highway": "via_ferrata"}, False),
+            ({"highway": "footway", "access": "private"}, False), ({"highway": "path", "foot": "no", "bicycle": "no"}, False),
+            ({"highway": "primary", "bicycle": "no"}, False), ({"highway": "motorway"}, False),
+        ]:
+            self.assertEqual(_keep(tags), expected, tags)
+            if expected:
+                self.assertFalse(_rideable(tags), tags)
 
     def test_replat_court_ne_coupe_pas(self):
         self.assertEqual(len(self.detect((800, 6), (200, 0), (800, 6))), 1)

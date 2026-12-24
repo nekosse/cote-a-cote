@@ -12,7 +12,7 @@ pente continus en "côtes", et calcule pour chacune sa longueur, son
 dénivelé positif, sa pente moyenne et un profil altimétrique coloré par
 pente locale.
 
-Site en ligne : **https://cote-a-cote-app.web.app** — 810 038 côtes,
+Site en ligne : **https://cote-a-cote-app.web.app** — 1 024 485 côtes,
 France métropolitaine + Corse.
 
 ## Architecture
@@ -82,8 +82,12 @@ C'est le calcul utilisé par le site en ligne depuis décembre 2026. Il remplace
 - **Chaque voie n'utilise que l'altitude de ses propres nœuds**, jamais celle de
   la rue au-dessus ; le profil est lissé (30 m sur route, 15 m sur sentier).
 - **Longueur, D+, pente et profil viennent du même tracé**, du bas vers le haut.
-- Les voies privées ou interdites (sauf si vélo autorisé), allées privées et
-  allées de parking sont ignorées.
+- **Vélo et à pied** : chemins piétons, sentiers interdits aux vélos et escaliers sont
+  inclus. Sont ignorés les voies privées ou interdites (sauf si vélo ou piéton autorisé),
+  allées privées, parkings, trottoirs, passages piétons et via ferrata.
+- **Escaliers** : 15 m de dénivelé minimum, sans longueur minimale, volées séparées de
+  30 m au plus regroupées, au moins 60 % de la longueur en marches. Le dénivelé vient du nombre de marches (`step_count` × 16,5 cm)
+  quand il existe : l'altitude OSM en perd souvent la moitié. Propriété `steps`.
 
 ```bash
 python3 pipeline/build.py _work_pbf/highways_france.pbf <dossier> --workers 3     # France
@@ -97,12 +101,12 @@ les zones dont le contenu diffère. Les zones débordent de 0,15° ; une côte e
 rattachée à la zone de son pied. Une côte qui sort de plus de ~11 km de sa zone
 peut encore être tronquée. La suite (fusion, tippecanoe, pmtiles) est inchangée.
 
-France entière : ~17 min avec `--workers 3` (8 cœurs / 16 Go), 810 038 côtes, ~7 Go
-de cache. Les sentiers et pistes sans nom ne sont gardés qu'à partir de 50 m de D+
+France entière : ~17 min avec `--workers 3` (8 cœurs / 16 Go), 1 024 485 côtes, ~7 Go
+de cache. Les sentiers et pistes sans nom ne sont gardés qu'à partir de 30 m de D+
 et n'apparaissent qu'au zoom 11 : la sélection de zone aux zooms 9-10 ne les compte pas.
 
 `frontend/compare.html` affiche ancien et nouveau côte à côte à partir de
-`climbs_france_2026-11-09.pmtiles` et `climbs_france_2026-12-23.pmtiles`, non versionnés.
+`climbs_france_2026-11-09.pmtiles` et `climbs_france_2026-12-24.pmtiles`, non versionnés.
 
 **Cyclable ou non** : chaque côte porte `bike` (1/0). Elle est non cyclable si plus de
 20 % de sa longueur l'est d'après OSM (`sac_scale` au-delà de `hiking`, `mtb:scale` ≥ 3,

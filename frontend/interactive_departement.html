@@ -350,7 +350,7 @@
 <script>
   const pmProtocol = new pmtiles.Protocol();
   maplibregl.addProtocol("pmtiles", pmProtocol.tile);
-  const TILES_URL = "climbs_france_2026-12-23.pmtiles";
+  const TILES_URL = "climbs_france_2026-12-24.pmtiles";
   const climbTiles = new pmtiles.PMTiles(TILES_URL);
   pmProtocol.add(climbTiles);
 
@@ -848,7 +848,8 @@
       '<div class="stat"><b>+' + p.elev_gain_m + '</b><span>deniv.</span></div>' +
       "</div>" +
       surfaceHtml(p.surface) +
-      (p.bike === 0 ? '<div class="surface">🥾 Non cyclable : sentier de randonnée ou trop raide</div>' : "") +
+      ("steps" in p ? '<div class="surface">🪜 Escalier' + (p.steps ? " · " + p.steps + " marches" : "") + "</div>"
+        : p.bike === 0 ? '<div class="surface">🥾 À pied uniquement</div>' : "") +
       profileSvg(p.profile, p.profile_grades, p.color);
     detailEl.classList.add("show");
     currentClimb = f;
