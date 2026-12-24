@@ -87,7 +87,8 @@ C'est le calcul utilisé par le site en ligne depuis décembre 2026. Il remplace
   allées privées, parkings, trottoirs, passages piétons et via ferrata.
 - **Escaliers** : 15 m de dénivelé minimum, sans longueur minimale, volées séparées de
   30 m au plus regroupées, au moins 60 % de la longueur en marches. Le dénivelé vient du nombre de marches (`step_count` × 16,5 cm)
-  quand il existe : l'altitude OSM en perd souvent la moitié. Propriété `steps`.
+  quand il existe : l'altitude OSM en perd souvent la moitié. Propriété `steps` (0 =
+  nombre inconnu), utilisée par la pastille « Escalier » et la fiche.
 
 ```bash
 python3 pipeline/build.py _work_pbf/highways_france.pbf <dossier> --workers 3     # France

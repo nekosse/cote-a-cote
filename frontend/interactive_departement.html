@@ -848,7 +848,7 @@
       '<div class="stat"><b>+' + p.elev_gain_m + '</b><span>deniv.</span></div>' +
       "</div>" +
       surfaceHtml(p.surface) +
-      ("steps" in p ? '<div class="surface">🪜 Escalier' + (p.steps ? " · " + p.steps + " marches" : "") + "</div>"
+      ("steps" in p ? '<div class="surface">🪜 Escalier' + (p.steps ? " · " + p.steps + " marches" : " · nombre de marches inconnu, dénivelé estimé") + "</div>"
         : p.bike === 0 ? '<div class="surface">🥾 À pied uniquement</div>' : "") +
       profileSvg(p.profile, p.profile_grades, p.color);
     detailEl.classList.add("show");
@@ -924,6 +924,8 @@
       values: ["gravel", "fine_gravel", "compacted", "pebblestone"] },
     { key: "dirt", label: "Terre", color: "#92400e",
       values: ["unpaved", "dirt", "ground", "earth", "grass", "sand", "mud", "grass_paver", "woodchips", "clay", "rock"] },
+    // pas un revetement OSM : toute cote portant `steps`, quel que soit son materiau
+    { key: "steps", label: "Escalier", color: "#0d9488" },
     { key: "other", label: "Autre", color: "#7c3aed", values: null }, // tout le reste (bois, metal...)
     { key: "unknown", label: "Non renseigné", color: "#d1d5db", values: [""] },
   ];
@@ -963,7 +965,8 @@
       if (yes.length) expr.push(yes, true);
       if (no.length) expr.push(no, false);
       expr.push(activeSurfaces.has("other"));
-      filter = expr;
+      // un escalier n'est que dans "Escalier", pas aussi dans "Asphalte" s'il est en beton
+      filter = ["case", ["has", "steps"], activeSurfaces.has("steps"), expr];
     }
     const all = [filter, bikeOnly && isBike].filter(Boolean);
     map.setFilter("climbs-line", all.length ? ["all", ...all] : null);
@@ -976,10 +979,16 @@
     const chip = e.target.closest(".chip");
     if (!chip) return;
     const k = chip.dataset.key;
-    if ("bike" in chip.dataset) bikeOnly = !bikeOnly;
+    if ("bike" in chip.dataset) {
+      bikeOnly = !bikeOnly;
+      if (bikeOnly) activeSurfaces.delete("steps"); // aucun escalier n'est cyclable
+    }
     else if (k === "") activeSurfaces.clear();
     else if (activeSurfaces.has(k)) activeSurfaces.delete(k);
-    else activeSurfaces.add(k);
+    else {
+      activeSurfaces.add(k);
+      if (k === "steps") bikeOnly = false;
+    }
     if (activeSurfaces.size === SURFACE_CATS.length) activeSurfaces.clear(); // tout coche = pas de filtre
     applySurfaceFilter();
   });
@@ -1185,7 +1194,7 @@
       return '<li data-idx="' + p.idx + '">' +
         '<span class="rank" style="background:' + p.color + '">' + (i + 1) + "</span>" +
         '<div><div class="name">' + esc(p.name) + "</div>" +
-        '<div class="stats">' + p.avg_grade.toFixed(1) + "% · " + p.length_m + " m · <b>+" + p.elev_gain_m + " m</b></div>" +
+        '<div class="stats">' + p.avg_grade.toFixed(1) + "% · " + p.length_m + " m · <b>+" + p.elev_gain_m + " m</b>" + (p.steps ? " · " + p.steps + " marches" : "") + "</div>" +
         "</div></li>";
     }).join("");
     panelListEl.querySelectorAll("li").forEach((li, i) => {
