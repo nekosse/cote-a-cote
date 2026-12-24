@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cote-a-cote.app/sitemap.xml

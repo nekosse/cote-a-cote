@@ -3,8 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Côte à côte</title>
-<meta name="description" content="Toutes les côtes de France, à vélo ou à pied : pente, dénivelé, profil et revêtement.">
+<title>Côte à côte : carte des côtes et montées de France, à vélo et à pied</title>
+<meta name="description" content="Trouve une côte près de chez toi parmi plus d'un million en France : pente, longueur, dénivelé, profil et revêtement. À vélo, en course à pied ou en trail, avec export GPX.">
+<link rel="canonical" href="https://cote-a-cote.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Côte à côte">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Côte à côte : toutes les côtes de France">
+<meta property="og:description" content="Pente, longueur, profil et GPX, à vélo et à pied.">
+<meta property="og:url" content="https://cote-a-cote.app/">
+<meta property="og:image" content="https://cote-a-cote.app/apercu.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Côte à côte","url":"https://cote-a-cote.app/","description":"Carte des côtes et montées de France, à vélo et à pied : pente, longueur, dénivelé, profil, revêtement et export GPX.","applicationCategory":"SportsApplication","operatingSystem":"Web","inLanguage":"fr","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
+<script>document.documentElement.className = "js";</script>
 <meta name="theme-color" content="#17473a">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
 <link rel="stylesheet" href="https://unpkg.com/@fontsource/barlow@5.0.13/latin-500.css">
@@ -69,6 +80,14 @@
   .bars i { width: 10px; border-radius: 3px 3px 0 0; background: #c3ccc6; }
   .bars i.on { background: var(--green); }
   input[type=range] { width: 100%; height: 26px; margin: 0; accent-color: var(--green); }
+  .js .intro { display: none; } /* texte lu quand la carte ne se lance pas (robots, JavaScript coupe) */
+  .intro { padding: 0 12px; }
+  .intro p { margin-bottom: 12px; }
+  #more { flex: none; display: flex; flex-wrap: wrap; gap: 0 16px; padding: 6px 24px 10px; border-top: 1px solid var(--line); font-size: 14px; }
+  #more a { color: var(--green); font-weight: 600; text-decoration: none; padding: 8px 0; }
+  #more a:hover { text-decoration: underline; }
+  #more a[hidden] { display: none; }
+  body:not([data-view=home]) #more { display: none; }
   .list-head { flex: none; padding: 16px 24px 8px; }
   .list-head h2 { font: 600 16px/1.35 Barlow, sans-serif; }
   .list-head p { font-size: 14px; }
@@ -305,7 +324,12 @@
       </div>
     </header>
     <div class="list-head"><h2 id="list-title" aria-live="polite">Chargement des côtes</h2><p class="muted" id="list-sub"></p></div>
-    <div class="items fold" id="items"></div>
+    <div class="items fold" id="items"><div class="intro">
+      <p>Côte à côte est une carte gratuite de plus d'un million de côtes en France, dès 15 m de dénivelé. Pour chacune : longueur, pente, dénivelé, profil et revêtement.</p>
+      <p>Tu peux chercher une côte près de chez toi selon sa longueur et sa pente, pour du fractionné, une sortie trail ou la préparation d'un col à vélo. Tu peux aussi entourer une zone, enchaîner ses côtes et télécharger l'itinéraire en GPX.</p>
+      <p>Les données viennent d'OpenStreetMap. La carte a besoin de JavaScript ; les pages ci-dessous s'en passent.</p>
+    </div></div>
+    <nav id="more" class="fold" aria-label="Autres pages"><a href="/cols/">Grands cols</a><a href="/guides/">Guides</a><a href="/classement/">Classement</a><a href="/confidentialite/">Confidentialité</a><a href="#" data-mesure hidden>Mesure d'audience</a></nav>
   </section>
   <section id="zone" hidden>
     <header>
@@ -396,7 +420,8 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const TILES_URL = "climbs_france_2026-12-24.pmtiles";
-  const SITE_TITLE = "Côte à côte";
+  const SITE_TITLE = "Côte à côte", FULL_TITLE = document.title;
+  const track = (name, data) => { if (window.mesure) window.mesure(name, data); }; // site.js, muet sans accord
   const INK = "#16221d", GREEN = "#17473a";
   const FULL_ZOOM = 10; // a partir de la, plus aucune cote nommee n'est masquee dans les tuiles
   const TILE_MAX = 11;  // zoom maximal des tuiles : tout y est, sentiers sans nom compris
@@ -1255,6 +1280,7 @@
     markRow();
   }
   function openFind() {
+    track("trouve_une_cote");
     if (sel) closeClimb(true);
     findFrom();
     setView("find");
@@ -1498,7 +1524,7 @@
   function setUrl() {
     if (sel && !sel.shape) return; // trace pas encore charge
     try { history.replaceState(null, "", sel ? climbHash(sel) : location.pathname + location.search); } catch (e) { /* ignore */ }
-    document.title = sel ? sel.name + " - " + SITE_TITLE : SITE_TITLE;
+    document.title = sel ? sel.name + " - " + SITE_TITLE : FULL_TITLE;
   }
 
   // Les donnees peuvent avoir ete recalculees depuis l'envoi du lien, donc par ordre :
@@ -1522,7 +1548,36 @@
     openClimb(found.climb);
     if (found.recomputed) showToast("Côte recalculée depuis l'envoi du lien : tracé et chiffres mis à jour", true);
   }
+  // Lien des guides : #trouve=Tours&l=400&p=8&km=10 ouvre la recherche deja reglee
+  function parseFind() {
+    const q = Object.fromEntries(location.hash.slice(1).split("&").map((kv) => kv.split("=")).filter((kv) => kv.length === 2));
+    if (!q.trouve) return null;
+    let town;
+    try { town = decodeURIComponent(q.trouve).trim().slice(0, 100); } catch (e) { return null; }
+    const n = (v, d) => (Number.isFinite(+v) && +v > 0 ? +v : d);
+    return town.length > 1 && { town, len: n(q.l, 400), grade: clamp(Math.round(n(q.p, 8)), 2, 30), km: clamp(Math.round(n(q.km, 10)), 1, MAX_KM) };
+  }
+  async function openFindAt(t) {
+    let f = null;
+    try {
+      const r = await fetch("https://data.geopf.fr/geocodage/search?index=address,poi&limit=6&q=" + encodeURIComponent(t.town));
+      const list = (await r.json()).features;
+      f = list.find((x) => x.properties.type === "municipality") || list[0];
+    } catch (e) { showToast("La recherche de lieux ne répond pas pour le moment."); refreshHome(); return; }
+    if (!f) { showToast("Aucun lieu au nom de « " + t.town + " »"); refreshHome(); return; }
+    if (sel) closeClimb(true);
+    const [lng, lat] = f.geometry.coordinates, name = [].concat(f.properties.name || t.town)[0];
+    $("q").value = name;
+    lastPlace = { at: { lng, lat }, name };
+    find.at = lastPlace.at; find.where = "de " + name; find.adapted = find.at; find.preset = null;
+    find.len = LENS.reduce((a, L, i) => (Math.abs(Math.log(L / t.len)) < Math.abs(Math.log(LENS[a] / t.len)) ? i : a), 0);
+    find.grade = t.grade; find.km = t.km;
+    setView("find");
+    runFind(true, false, true); // garde ces reglages, la pente se cale sur la plus proche qui existe
+  }
   function openFromHash() {
+    const ask = parseFind();
+    if (ask) { openFindAt(ask); return; }
     const t = parseHash();
     if (!t) return;
     if (view !== "home") setView("home");
@@ -1640,6 +1695,7 @@
     draw = null; drawPointer = null;
     const area = Math.abs(d.reduce((a, p, i) => { const q = d[(i + 1) % d.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
     if (area < 1500) { startDraw(); showToast("Entoure une zone un peu plus grande"); return; }
+    track("zone");
     zone.poly = toPoly(d);
     // on garde ce qui entre dans le trace sans tenir compte des filtres changes ensuite
     zone.all = inside(zone.poly);
@@ -1983,6 +2039,7 @@
     try { return matchMedia("(pointer: coarse)").matches && navigator.canShare({ files: [new File([""], "a.gpx", { type: "application/gpx+xml" })] }); } catch (e) { return false; }
   }
   $("t-save").addEventListener("click", () => {
+    track("gpx", { cotes: trip.seq.length, pratique: HOW[trip.how] });
     const f = gpxFile(trip), a = document.createElement("a");
     a.href = URL.createObjectURL(f);
     a.download = f.name;
@@ -2136,18 +2193,19 @@
   map.on("load", async () => {
     const h = loadHome();
     if (h) drawHome(h);
-    if (parseHash()) openFromHash(); else refreshHome();
+    if (parseHash() || parseFind()) openFromHash(); else refreshHome();
     // telephone : les sources se replient derriere le bouton "i"
     if (narrow()) setTimeout(() => document.querySelectorAll(".maplibregl-ctrl-attrib").forEach((el) => { el.classList.remove("maplibregl-compact-show"); el.removeAttribute("open"); }), 4000);
     // Localisation DEJA autorisee pour ce site : on se centre dessus, sans rien demander.
     // Un lien de cote partage passe avant : on montre le point sans quitter la cote.
     try {
       const perm = await navigator.permissions.query({ name: "geolocation" });
-      if (perm.state === "granted") startLocating({ center: !parseHash(), auto: true });
+      if (perm.state === "granted") startLocating({ center: !parseHash() && !parseFind(), auto: true });
     } catch (e) { /* permissions API indisponible : on ne fait rien */ }
   });
 
   drawFilters();
 </script>
+<script src="/site.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,11 @@
+# Côte à côte
+
+> Carte gratuite de toutes les côtes de France d'au moins 15 m de dénivelé, à vélo et à pied : longueur, pente, profil, revêtement et escaliers. Données OpenStreetMap.
+
+Lien direct vers une recherche : https://cote-a-cote.app/#trouve=VILLE&l=LONGUEUR_EN_METRES&p=PENTE_EN_%&km=RAYON (exemple : https://cote-a-cote.app/#trouve=Tours&l=400&p=8&km=10)
+
+## Pages
+- [Cols](https://cote-a-cote.app/cols/): profil et pente kilomètre par kilomètre, versant par versant
+- [Guides](https://cote-a-cote.app/guides/): s'entraîner en côte à pied ou à vélo, même en plaine
+- [Classement](https://cote-a-cote.app/classement/): les montées les plus longues, les plus raides, les plus grands escaliers
+- [Confidentialité et sources](https://cote-a-cote.app/confidentialite/): méthode de calcul et origine des données
